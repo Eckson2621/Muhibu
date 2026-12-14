@@ -240,7 +240,7 @@ export default {
         ok: true,
         service: "EAM-WIFI New API",
         status: "running",
-        build_id: "2026-12-14-legacy-voucher-import-5",
+        build_id: "2026-12-14-voucher-groups-1",
         timestamp: new Date().toISOString(),
       });
     }
