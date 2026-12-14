@@ -37,6 +37,7 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 <div class="field"><label for="businessLocation">Eneo la biashara</label><input id="businessLocation" maxlength="240" placeholder="Kijiji/Mtaa, Wilaya"></div></div><button id="businessSubmit" type="submit">Tuma ombi la usajili</button></form><p class="muted">Ombi litaonekana kama linasubiri idhini hadi msimamizi alipitie.</p></div>
 <div class="panel"><h2 class="section">Vifurushi vya vocha</h2><div id="packages" class="grid"><p class="muted">Inapakia vifurushi…</p></div></div>
 <div class="panel"><h2 class="section">Biashara zangu</h2><div id="businesses" class="grid"><p class="muted">Inapakia taarifa…</p></div></div>
+<div id="adminPanel" class="panel hidden"><h2 class="section">Usimamizi wa Super Admin</h2><p class="muted">Pitia maombi ya biashara na uidhinishe au ukatae.</p><div id="adminBusinesses" class="grid"><p class="muted">Inapakia maombi…</p></div></div>
 </section>
 </main>
 <script>
@@ -51,9 +52,10 @@ $("loginTab").onclick=()=>setMode("login");$("signupTab").onclick=()=>setMode("s
 async function authRequest(path,body){const r=await fetch(SUPABASE_URL+"/auth/v1/"+path,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||d.message||d.error_description||d.error||"Imeshindikana. Hakiki taarifa ulizoingiza.");return d}
 $("authForm").onsubmit=async e=>{e.preventDefault();clearNotice("authNotice");const btn=$("authSubmit");btn.disabled=true;try{const email=$("email").value.trim(),password=$("password").value;let data;if(mode==="login"){data=await authRequest("token?grant_type=password",{email,password})}else{data=await authRequest("signup",{email,password,data:{full_name:$("fullName").value.trim()}});if(!data.access_token){notice("authNotice","Akaunti imetengenezwa. Fungua barua pepe yako kuthibitisha akaunti, kisha urudi kuingia.");return}}accessToken=data.access_token;showDashboard(data.user||{});}catch(err){notice("authNotice",err.message,true)}finally{btn.disabled=false}};
 async function api(path,options={}){const r=await fetch(path,{...options,headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Ombi halijafanikiwa");return d}
-async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;await Promise.all([loadPackages(),loadBusinesses()])}
+async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;await Promise.all([loadPackages(),loadBusinesses()]);try{const me=await api("/api/me");if(me.is_platform_admin){$("adminPanel").classList.remove("hidden");await loadAdminBusinesses()}}catch(e){console.warn("Admin status unavailable",e)}}
 async function loadPackages(){try{const d=await api("/api/packages");$("packages").innerHTML="";if(!d.packages?.length){$("packages").textContent="Hakuna vifurushi vilivyowekwa.";return}for(const p of d.packages){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=p.name||p.code;const price=document.createElement("div");price.className="price";price.textContent="TSh "+Number(p.price_tzs).toLocaleString("en-US");const detail=document.createElement("p");detail.className="muted";detail.textContent=p.time_mode==="calendar"?"Muda wa kifurushi: siku za kalenda":("Muda wa matumizi: "+Math.round((p.included_seconds||0)/3600*10)/10+" saa");el.append(h,price,detail);$("packages").append(el)}}catch(e){$("packages").textContent="Vifurushi havijapatikana kwa sasa."}}
 async function loadBusinesses(){try{const d=await api("/api/businesses");$("businesses").innerHTML="";if(!d.businesses?.length){$("businesses").textContent="Bado hujasajili biashara.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status==="approved"?"Imeidhinishwa":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);$("businesses").append(el)}}catch(e){$("businesses").textContent="Imeshindikana kupakia biashara."}}
+async function loadAdminBusinesses(){try{const d=await api("/api/admin/businesses");$("adminBusinesses").innerHTML="";if(!d.businesses?.length){$("adminBusinesses").textContent="Hakuna maombi ya biashara kwa sasa.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);if(b.status==="pending"){const actions=document.createElement("div");actions.className="actions";for(const [label,status] of [["Idhinisha","approved"],["Kataa","rejected"]]){const btn=document.createElement("button");btn.type="button";btn.textContent=label;if(status==="rejected")btn.className="secondary";btn.onclick=async()=>{btn.disabled=true;try{await api("/api/admin/businesses/"+encodeURIComponent(b.id),{method:"POST",body:JSON.stringify({status})});await loadAdminBusinesses();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true);btn.disabled=false}};actions.append(btn)}el.append(actions)}$("adminBusinesses").append(el)}}catch(e){$("adminBusinesses").textContent="Imeshindikana kupakia maombi ya usimamizi."}}
 $("businessForm").onsubmit=async e=>{e.preventDefault();const btn=$("businessSubmit");btn.disabled=true;try{const d=await api("/api/businesses",{method:"POST",body:JSON.stringify({name:$("businessName").value.trim(),business_type:$("businessType").value,phone:$("businessPhone").value.trim(),location:$("businessLocation").value.trim()})});notice("dashNotice","Ombi la "+d.business.name+" limetumwa. Linasubiri idhini.");$("businessForm").reset();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true)}finally{btn.disabled=false}};
 $("logout").onclick=()=>{accessToken="";$("dashboard").classList.add("hidden");$("auth").classList.remove("hidden");$("password").value="";clearNotice("authNotice");clearNotice("dashNotice")};
 </script></body></html>`;
@@ -181,6 +183,48 @@ export default {
       } catch {
         return fail("packages_unavailable", 502);
       }
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/me") {
+      const user = await authenticatedUser(request, env);
+      if (!user) return fail("authentication_required", 401);
+      try {
+        const check = await supabaseRequest(env, "/rest/v1/rpc/eam_is_platform_admin", {
+          method: "POST",
+          body: JSON.stringify({ check_user_id: user.id }),
+        });
+        if (!check.ok) return fail("admin_check_unavailable", 502);
+        return json({ ok: true, user: { id: user.id, email: user.email }, is_platform_admin: (await check.json()) === true });
+      } catch { return fail("admin_check_unavailable", 502); }
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/admin/businesses") {
+      const user = await authenticatedUser(request, env);
+      if (!user) return fail("authentication_required", 401);
+      const check = await supabaseRequest(env, "/rest/v1/rpc/eam_is_platform_admin", { method: "POST", body: JSON.stringify({ check_user_id: user.id }) });
+      if (!check.ok || (await check.json()) !== true) return fail("platform_admin_required", 403);
+      const response = await supabaseRequest(env, "/rest/v1/businesses?select=id,name,business_type,phone,location,status,created_at,owner_user_id&order=created_at.desc");
+      if (!response.ok) return fail("admin_business_list_unavailable", 502);
+      return json({ ok: true, businesses: await response.json() });
+    }
+
+    if (request.method === "POST" && url.pathname.startsWith("/api/admin/businesses/")) {
+      const user = await authenticatedUser(request, env);
+      if (!user) return fail("authentication_required", 401);
+      const check = await supabaseRequest(env, "/rest/v1/rpc/eam_is_platform_admin", { method: "POST", body: JSON.stringify({ check_user_id: user.id }) });
+      if (!check.ok || (await check.json()) !== true) return fail("platform_admin_required", 403);
+      const businessId = decodeURIComponent(url.pathname.slice("/api/admin/businesses/".length));
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(businessId)) return fail("invalid_business_id");
+      let body;
+      try { body = await readJson(request); } catch (error) { return fail(error.message); }
+      if (!["approved", "rejected"].includes(body.status)) return fail("invalid_business_status");
+      const response = await supabaseRequest(env, "/rest/v1/businesses?id=eq." + encodeURIComponent(businessId) + "&status=eq.pending", {
+        method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify({ status: body.status, updated_at: new Date().toISOString() })
+      });
+      if (!response.ok) return fail("business_review_failed", 502);
+      const rows = await response.json();
+      if (!rows.length) return fail("pending_business_not_found", 404);
+      return json({ ok: true, business: rows[0] });
     }
 
     if (request.method === "POST" && url.pathname === "/api/businesses") {
