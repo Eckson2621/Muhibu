@@ -285,7 +285,7 @@ export default {
       const routerId = typeof body.router_id === "string" ? body.router_id : "";
       const token = typeof body.token === "string" ? body.token : "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) || !/^[0-9a-f]{64}$/.test(token)) return fail("invalid_router_credentials", 401);
-      const lookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,first_seen_at&id=eq." + encodeURIComponent(routerId));
+      const lookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,first_seen_at,trial_started_at,trial_ends_at,subscription_status&id=eq." + encodeURIComponent(routerId));
       if (!lookup.ok) return fail("router_lookup_failed", 502);
       const rows = await lookup.json();
       const router = rows[0];
@@ -298,6 +298,13 @@ export default {
       const now = new Date().toISOString();
       const patch = { integration_status: "online", last_seen_at: now, updated_at: now };
       if (!router.first_seen_at) patch.first_seen_at = now;
+      if (router.subscription_status === "trial_pending" && !router.trial_started_at) {
+        patch.trial_started_at = now;
+        patch.trial_ends_at = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+        patch.subscription_status = "trial";
+      } else if (router.subscription_status === "trial" && router.trial_ends_at && new Date(router.trial_ends_at).getTime() <= Date.now()) {
+        patch.subscription_status = "expired";
+      }
       if (typeof body.identity === "string" && body.identity.length <= 120) patch.identity = body.identity;
       if (typeof body.model === "string" && body.model.length <= 120) patch.model = body.model;
       if (typeof body.routeros_version === "string" && body.routeros_version.length <= 40) patch.routeros_version = body.routeros_version;
