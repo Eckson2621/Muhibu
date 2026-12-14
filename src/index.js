@@ -305,7 +305,10 @@ export default {
         method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify(patch)
       });
       if (!updated.ok) return fail("router_checkin_update_failed", 502);
-      return json({ ok: true, status: "online", checked_at: now });
+      const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload&router_id=eq." + encodeURIComponent(routerId) + "&status=eq.pending&order=created_at.asc&limit=20");
+      if (!queued.ok) return fail("router_command_queue_unavailable", 502);
+      const commands = await queued.json();
+      return json({ ok: true, status: "online", checked_at: now, commands });
     }
 
     if (request.method === "POST" && url.pathname.startsWith("/api/routers/") && url.pathname.endsWith("/pair")) {
@@ -391,6 +394,76 @@ export default {
       const response = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_name,identity,serial_number,model,routeros_version,integration_status,subscription_status,created_at,businesses(name)&order=created_at.desc");
       if (!response.ok) return fail("admin_router_list_unavailable", 502);
       return json({ ok: true, routers: await response.json() });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/router/commands/ack") {
+      let body;
+      try { body = await readJson(request, 4096); } catch (error) { return fail(error.message, 400); }
+      const routerId = typeof body.router_id === "string" ? body.router_id : "";
+      const token = typeof body.token === "string" ? body.token : "";
+      const commandId = typeof body.command_id === "string" ? body.command_id : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) ||
+          !/^[0-9a-f]{64}$/.test(token) ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(commandId)) return fail("invalid_router_credentials", 401);
+      const lookup = await supabaseRequest(env, "/rest/v1/routers?select=id,router_token_hash&id=eq." + encodeURIComponent(routerId));
+      if (!lookup.ok) return fail("router_lookup_failed", 502);
+      const router = (await lookup.json())[0];
+      const stored = typeof router?.router_token_hash === "string" ? (router.router_token_hash.startsWith("\\x") ? router.router_token_hash.slice(2) : router.router_token_hash).toLowerCase() : "";
+      if (!router || !safeEqual(stored, await sha256Hex(token))) return fail("invalid_router_credentials", 401);
+      const result = await supabaseRequest(env, "/rest/v1/router_commands?id=eq." + encodeURIComponent(commandId) + "&router_id=eq." + encodeURIComponent(routerId) + "&status=eq.pending", {
+        method: "PATCH", headers: { prefer: "return=representation" },
+        body: JSON.stringify({ status: body.ok === false ? "failed" : "acknowledged", acknowledged_at: new Date().toISOString(), last_error: typeof body.error === "string" ? body.error.slice(0,300) : null })
+      });
+      if (!result.ok) return fail("command_ack_failed", 502);
+      const rows = await result.json();
+      if (!rows.length) return fail("pending_command_not_found", 404);
+      return json({ ok: true, command_id: commandId, status: rows[0].status });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/vouchers/activate") {
+      let body;
+      try { body = await readJson(request, 4096); } catch (error) { return fail(error.message, 400); }
+      const routerId = typeof body.router_id === "string" ? body.router_id : "";
+      const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+      const deviceToken = typeof body.device_token === "string" ? body.device_token : "";
+      const mac = typeof body.mac_address === "string" && body.mac_address.length <= 32 ? body.mac_address : null;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) ||
+          !/^EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code) ||
+          !/^[0-9a-f]{64}$/.test(deviceToken)) return fail("invalid_voucher_request");
+      const codeHash = await sha256Hex(code);
+      const deviceHash = await sha256Hex(deviceToken);
+      const activated = await supabaseRequest(env, "/rest/v1/rpc/eam_voucher_activate", {
+        method: "POST",
+        body: JSON.stringify({ p_router_id: routerId, p_code_hash_hex: codeHash, p_device_token_hash_hex: deviceHash, p_mac_address: mac })
+      });
+      if (!activated.ok) return fail("voucher_activation_unavailable", 502);
+      return json(await activated.json());
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/vouchers/heartbeat") {
+      let body;
+      try { body = await readJson(request, 2048); } catch (error) { return fail(error.message, 400); }
+      const sessionId = typeof body.session_id === "string" ? body.session_id : "";
+      const deviceToken = typeof body.device_token === "string" ? body.device_token : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId) || !/^[0-9a-f]{64}$/.test(deviceToken)) return fail("invalid_session");
+      const result = await supabaseRequest(env, "/rest/v1/rpc/eam_voucher_heartbeat", {
+        method: "POST", body: JSON.stringify({ p_session_id: sessionId, p_device_token_hash_hex: await sha256Hex(deviceToken) })
+      });
+      if (!result.ok) return fail("voucher_heartbeat_unavailable", 502);
+      return json(await result.json());
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/vouchers/disconnect") {
+      let body;
+      try { body = await readJson(request, 2048); } catch (error) { return fail(error.message, 400); }
+      const sessionId = typeof body.session_id === "string" ? body.session_id : "";
+      const deviceToken = typeof body.device_token === "string" ? body.device_token : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId) || !/^[0-9a-f]{64}$/.test(deviceToken)) return fail("invalid_session");
+      const result = await supabaseRequest(env, "/rest/v1/rpc/eam_voucher_disconnect", {
+        method: "POST", body: JSON.stringify({ p_session_id: sessionId, p_device_token_hash_hex: await sha256Hex(deviceToken) })
+      });
+      if (!result.ok) return fail("voucher_disconnect_unavailable", 502);
+      return json(await result.json());
     }
 
     if (request.method === "POST" && url.pathname === "/api/vouchers") {
