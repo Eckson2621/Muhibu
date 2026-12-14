@@ -297,16 +297,18 @@ export default {
       const tokenHash = await sha256Hex(token);
       const saved = await supabaseRequest(env, "/rest/v1/routers?id=eq." + encodeURIComponent(routerId), {
         method: "PATCH", headers: { prefer: "return=minimal" },
-        body: JSON.stringify({ router_token_hash: "\\\\x" + tokenHash, integration_status: "pending", last_seen_at: null, updated_at: new Date().toISOString() })
+        body: JSON.stringify({ router_token_hash: "\\x" + tokenHash, integration_status: "pending", last_seen_at: null, updated_at: new Date().toISOString() })
       });
       if (!saved.ok) return fail("router_pairing_setup_failed", 502);
       const script = [
-        ':local routerId "' + routerId + '"',
-        ':local token "' + token + '"',
-        ':local payload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"identity\\\":\\\"" . [/system identity get name] . "\\\",\\\"model\\\":\\\"" . [/system routerboard get model] . "\\\",\\\"routeros_version\\\":\\\"" . [/system resource get version] . "\\\"}")',
-        '/tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload output=none',
-        '/system script add name="eam-wifi-heartbeat" policy=read,write,test source=' + '":local routerId \\"' + routerId + '\\"; :local token \\"' + token + '\\"; :local payload (\\\"{\\\\\\\"router_id\\\\\\\":\\\\\\\"\\\" . $routerId . \\\\\\\"\\\\\\\",\\\\\\\"token\\\\\\\":\\\\\\\"\\\" . $token . \\\\\\\"\\\\\\\",\\\\\\\"identity\\\\\\\":\\\\\\\"\\\" . [/system identity get name] . \\\\\\\"\\\\\\\",\\\\\\\"model\\\\\\\":\\\\\\\"\\\" . [/system routerboard get model] . \\\\\\\"\\\\\\\",\\\\\\\"routeros_version\\\\\\\":\\\\\\\"\\\" . [/system resource get version] . \\\\\\\"\\\\\\\"}) ; /tool fetch url=\\\"https://muhibu.eckson.workers.dev/api/router/checkin\\\" http-method=post http-header-field=\\\"Content-Type: application/json\\\" http-data=$payload output=none"',
-        '/system scheduler add name="eam-wifi-heartbeat" interval=1m on-event="/system script run eam-wifi-heartbeat"'
+        '/system script add name="eam-wifi-heartbeat" policy=read,write,test source={',
+        '  :local routerId "' + routerId + '"',
+        '  :local token "' + token + '"',
+        '  :local payload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"identity\\\":\\\"" . [/system identity get name] . "\\\",\\\"model\\\":\\\"" . [/system routerboard get model] . "\\\",\\\"routeros_version\\\":\\\"" . [/system resource get version] . "\\\"}")',
+        '  /tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload output=none',
+        '}',
+        '/system scheduler add name="eam-wifi-heartbeat" interval=1m on-event="/system script run eam-wifi-heartbeat"',
+        '/system script run eam-wifi-heartbeat'
       ].join("\\n");
       return json({ ok: true, router_id: routerId, routeros_script: script, token_once: true });
     }
