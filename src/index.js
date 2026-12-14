@@ -304,7 +304,7 @@ export default {
         '/system script add name="eam-wifi-heartbeat" policy=read,write,test source={',
         '  :local routerId "' + routerId + '"',
         '  :local token "' + token + '"',
-        '  :local payload ("{\\"router_id\\":\\"" . $routerId . "\\",\\""token\\":\\"" . $token . "\\",\\""identity\\":\\"" . [/system identity get name] . "\\",\\""model\\":\\"" . [/system routerboard get model] . "\\",\\""routeros_version\\":\\"" . [/system resource get version] . "\\"}")',
+        '  :local payload ("{\\"router_id\\":\\"" . $routerId . "\\",\\"token\\":\\"" . $token . "\\",\\"identity\\":\\"" . [/system identity get name] . "\\",\\"model\\":\\"" . [/system routerboard get model] . "\\",\\"routeros_version\\":\\"" . [/system resource get version] . "\\"}")',
         '  /tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload output=none',
         '}',
         '/system scheduler add name="eam-wifi-heartbeat" interval=1m on-event="/system script run eam-wifi-heartbeat"',
