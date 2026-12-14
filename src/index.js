@@ -436,6 +436,8 @@ export default {
         '        }',
         '      }',
         '    } on-error={ :set succeeded false }',
+        '    :local ackOk "false"',
+        '    :if ($succeeded) do={ :set ackOk "true" }',
         '    :local ackPayload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"command_id\":\"" . $commandId . "\",\"ok\":" . ($succeeded ? "true" : "false") . "}")',
         '    :do { /tool fetch url="https://muhibu.eckson.workers.dev/api/router/commands/ack" http-method=post http-header-field="Content-Type: application/json" http-data=$ackPayload check-certificate=yes keep-result=no } on-error={ :log warning "EAM-WIFI command acknowledgement failed" }',
         '  }',
