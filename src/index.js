@@ -261,7 +261,7 @@ export default {
       const routerId = typeof body.router_id === "string" ? body.router_id : "";
       const token = typeof body.token === "string" ? body.token : "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) || !/^[0-9a-f]{64}$/.test(token)) return fail("invalid_router_credentials", 401);
-      const lookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,first_seen_at& id=eq.".replace(" ", "") + encodeURIComponent(routerId));
+      const lookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,first_seen_at&id=eq." + encodeURIComponent(routerId));
       if (!lookup.ok) return fail("router_lookup_failed", 502);
       const rows = await lookup.json();
       const router = rows[0];
@@ -300,17 +300,17 @@ export default {
         body: JSON.stringify({ router_token_hash: "\\x" + tokenHash, integration_status: "pending", last_seen_at: null, updated_at: new Date().toISOString() })
       });
       if (!saved.ok) return fail("router_pairing_setup_failed", 502);
-      const payloadLine = String.raw`  :local payload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"identity\":\"" . [/system identity get name] . "\",\"model\":\"" . [/system routerboard get model] . "\",\"routeros_version\":\"" . [/system resource get version] . "\"}")`;
+      const payloadLine = String.raw`  :local payload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\"}")`;
       const script = [
         '/system scheduler remove [find name="eam-wifi-heartbeat"]',
         '/system script remove [find name="eam-wifi-heartbeat"]',
-        '/system script add name="eam-wifi-heartbeat" policy=read,write,test source={',
+        '/system script add name="eam-wifi-heartbeat" policy=ftp,read,write,test source={',
         '  :local routerId "' + routerId + '"',
         '  :local token "' + token + '"',
         payloadLine,
         '  /tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload output=none',
         '}',
-        '/system scheduler add name="eam-wifi-heartbeat" interval=1m on-event="/system script run eam-wifi-heartbeat"',
+        '/system scheduler add name="eam-wifi-heartbeat" interval=1m policy=ftp,read,write,test on-event="/system script run eam-wifi-heartbeat"',
         '/system script run eam-wifi-heartbeat'
       ].join("\n");
       return json({ ok: true, router_id: routerId, routeros_script: script, token_once: true });
