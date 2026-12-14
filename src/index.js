@@ -45,6 +45,20 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 </div><button id="routerSubmit" type="submit">Sajili router</button></form><p class="muted">Router itaanza ikiwa haijaunganishwa. Hatua za kuunganisha MikroTik zitaonekana baada ya usajili.</p></div>
 <div class="panel"><h2 class="section">Routers zangu</h2><div id="routers" class="grid"><p class="muted">Inapakia routers…</p></div><div id="pairPanel" class="card hidden" style="margin-top:14px"><h3>Amri za kuunganisha MikroTik</h3><p class="muted">Token hii ni ya siri. Itatolewa mara moja tu; ihifadhi salama.</p><textarea id="pairCommands" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" style="width:100%;padding:12px;border-radius:10px;background:#081f30;color:white;border:1px solid #35566a"></textarea><div class="actions"><button id="copyPair" type="button">Nakili amri</button><button id="downloadPair" type="button">Pakua .rsc</button><button id="closePair" class="secondary" type="button">Funga</button></div></div></div>
 <div class="panel"><h2 class="section">Vifurushi vya vocha</h2><div id="packages" class="grid"><p class="muted">Inapakia vifurushi…</p></div></div>
+<div class="panel" id="voucherManager">
+<header class="row"><h2 class="section">Tengeneza na simamia vocha</h2><span class="status">Vocha za MikroTik</span></header>
+<p class="muted">Tengeneza vocha za biashara yako. Namba kamili zitaonyeshwa mara moja tu baada ya kutengenezwa; zihifadhi au uzichapishe kabla ya kufunga ukurasa.</p>
+<div id="voucherNotice" class="notice" role="status"></div>
+<form id="voucherForm"><div class="grid">
+<div class="field"><label for="voucherRouter">Router</label><select id="voucherRouter" required><option value="">Chagua router</option></select></div>
+<div class="field"><label for="voucherPackage">Kifurushi</label><select id="voucherPackage" required><option value="">Chagua kifurushi</option></select></div>
+<div class="field"><label for="voucherQuantity">Idadi ya vocha (1–100)</label><input id="voucherQuantity" type="number" min="1" max="100" value="10" required></div>
+</div><button id="voucherGenerate" type="submit">Tengeneza vocha</button></form>
+<div id="newVoucherCodes" class="hidden" style="margin-top:16px"><h3>Vocha mpya — zihifadhi sasa</h3><textarea id="voucherCodes" rows="8" readonly spellcheck="false" style="width:100%;padding:12px;border-radius:10px;background:#081f30;color:white;border:1px solid #35566a"></textarea><div class="actions"><button id="copyVouchers" type="button">Nakili vocha</button><button id="downloadVouchers" class="secondary" type="button">Pakua orodha</button></div></div>
+<h3 style="margin-top:24px">Orodha ya vocha</h3>
+<div class="field"><label for="voucherFilter">Chuja kwa router</label><select id="voucherFilter"><option value="">Chagua router</option></select></div>
+<div id="voucherList" class="grid"><p class="muted">Chagua router kuona vocha.</p></div>
+</div>
 <div class="panel"><h2 class="section">Biashara zangu</h2><div id="businesses" class="grid"><p class="muted">Inapakia taarifa…</p></div></div>
 <div id="adminPanel" class="panel hidden"><h2 class="section">Usimamizi wa Super Admin</h2><p class="muted">Pitia maombi ya biashara na uidhinishe au ukatae.</p><div id="adminBusinesses" class="grid"><p class="muted">Inapakia maombi…</p></div><h2 class="section" style="margin-top:22px">Routers zote</h2><div id="adminRouters" class="grid"><p class="muted">Inapakia routers…</p></div></div>
 </section>
@@ -61,7 +75,13 @@ $("loginTab").onclick=()=>setMode("login");$("signupTab").onclick=()=>setMode("s
 async function authRequest(path,body){const r=await fetch(SUPABASE_URL+"/auth/v1/"+path,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||d.message||d.error_description||d.error||"Imeshindikana. Hakiki taarifa ulizoingiza.");return d}
 $("authForm").onsubmit=async e=>{e.preventDefault();clearNotice("authNotice");const btn=$("authSubmit");btn.disabled=true;try{const email=$("email").value.trim(),password=$("password").value;let data;if(mode==="login"){data=await authRequest("token?grant_type=password",{email,password})}else{data=await authRequest("signup",{email,password,data:{full_name:$("fullName").value.trim()}});if(!data.access_token){notice("authNotice","Akaunti imetengenezwa. Fungua barua pepe yako kuthibitisha akaunti, kisha urudi kuingia.");return}}accessToken=data.access_token;showDashboard(data.user||{});}catch(err){notice("authNotice",err.message,true)}finally{btn.disabled=false}};
 async function api(path,options={}){const r=await fetch(path,{...options,headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Ombi halijafanikiwa");return d}
-async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;await Promise.all([loadPackages(),loadBusinesses(),loadRouters()]);try{const me=await api("/api/me");if(me.is_platform_admin){$("adminPanel").classList.remove("hidden");await Promise.all([loadAdminBusinesses(),loadAdminRouters()])}}catch(e){console.warn("Admin status unavailable",e)}}
+async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;await Promise.all([loadPackages(),loadBusinesses(),loadRouters()]);await loadVoucherControls();try{const me=await api("/api/me");if(me.is_platform_admin){$("adminPanel").classList.remove("hidden");await Promise.all([loadAdminBusinesses(),loadAdminRouters()])}}catch(e){console.warn("Admin status unavailable",e)}}
+async function loadVoucherControls(){try{const d=await api("/api/packages");const p=$("voucherPackage");p.innerHTML='<option value="">Chagua kifurushi</option>';for(const item of d.packages||[]){const o=document.createElement("option");o.value=item.id;o.textContent=item.name+" — TSh "+Number(item.price_tzs).toLocaleString("en-US");p.append(o)}const r=await api("/api/routers");for(const id of ["voucherRouter","voucherFilter"]){const el=$(id);const old=el.value;el.innerHTML='<option value="">Chagua router</option>';for(const item of r.routers||[]){const o=document.createElement("option");o.value=item.id;o.textContent=item.router_name+" ("+item.integration_status+")";el.append(o)}if(old)el.value=old}if(r.routers?.length){$("voucherRouter").value=$("voucherRouter").value||r.routers[0].id;$("voucherFilter").value=$("voucherFilter").value||r.routers[0].id;await loadVouchers()}}catch(e){$("voucherList").textContent="Imeshindikana kupakia taarifa za vocha."}}
+async function loadVouchers(){const routerId=$("voucherFilter").value;if(!routerId){$("voucherList").textContent="Chagua router kuona vocha.";return}try{const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));$("voucherList").innerHTML="";if(!d.vouchers?.length){$("voucherList").textContent="Bado hakuna vocha zilizotengenezwa kwa router hii.";return}for(const v of d.vouchers){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=v.package_name||"Vocha";const price=document.createElement("div");price.className="price";price.textContent="TSh "+Number(v.amount_tzs).toLocaleString("en-US");const st=document.createElement("span");st.className="status";st.textContent=v.status;const p=document.createElement("p");p.className="muted";p.textContent="Namba: •••• "+(v.code_hint||"----")+" · "+new Date(v.created_at).toLocaleString();el.append(h,price,st,p);$("voucherList").append(el)}}catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha."}}
+$("voucherFilter").onchange=loadVouchers;
+$("voucherForm").onsubmit=async e=>{e.preventDefault();const btn=$("voucherGenerate");btn.disabled=true;$("newVoucherCodes").classList.add("hidden");try{const d=await api("/api/vouchers",{method:"POST",body:JSON.stringify({router_id:$("voucherRouter").value,package_id:$("voucherPackage").value,quantity:Number($("voucherQuantity").value)})});$("voucherCodes").value=d.vouchers.map(v=>v.code).join("\\n");$("newVoucherCodes").classList.remove("hidden");notice("voucherNotice",d.vouchers.length+" vocha zimetengenezwa. Hifadhi namba hizi sasa; hazitaonyeshwa tena.");$("voucherFilter").value=$("voucherRouter").value;await loadVouchers()}catch(err){notice("voucherNotice",err.message,true)}finally{btn.disabled=false}};
+$("copyVouchers").onclick=async()=>{try{await navigator.clipboard.writeText($("voucherCodes").value);notice("voucherNotice","Orodha ya vocha imenakiliwa.")}catch(e){notice("voucherNotice","Nakili maandishi yaliyo kwenye kisanduku kwa mkono.",true)}};
+$("downloadVouchers").onclick=()=>{const blob=new Blob([$("voucherCodes").value+"\\n"],{type:"text/plain;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="EAM-WIFI-vocha.txt";a.click();URL.revokeObjectURL(a.href)};
 async function loadPackages(){try{const d=await api("/api/packages");$("packages").innerHTML="";if(!d.packages?.length){$("packages").textContent="Hakuna vifurushi vilivyowekwa.";return}for(const p of d.packages){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=p.name||p.code;const price=document.createElement("div");price.className="price";price.textContent="TSh "+Number(p.price_tzs).toLocaleString("en-US");const detail=document.createElement("p");detail.className="muted";detail.textContent=p.time_mode==="calendar"?"Muda wa kifurushi: siku za kalenda":("Muda wa matumizi: "+Math.round((p.included_seconds||0)/3600*10)/10+" saa");el.append(h,price,detail);$("packages").append(el)}}catch(e){$("packages").textContent="Vifurushi havijapatikana kwa sasa."}}
 async function loadBusinesses(){try{const d=await api("/api/businesses");$("businesses").innerHTML="";const hasBusinesses=!!d.businesses?.length;$("businessForm").classList.toggle("hidden",hasBusinesses);$("toggleBusinessForm").classList.toggle("hidden",!hasBusinesses);$("toggleBusinessForm").textContent=$("businessForm").classList.contains("hidden")?"+ Sajili biashara nyingine":"Funga fomu ya biashara";if(!hasBusinesses){$("businesses").textContent="Bado hujasajili biashara.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status==="approved"?"Imeidhinishwa":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);$("businesses").append(el)}}catch(e){$("businesses").textContent="Imeshindikana kupakia biashara."}}
 function normalizeRouterOsScript(value){return String(value||"").replace(/&#(?:x0*20|0*32);|&nbsp;/gi," ").replace(/&#(?:x[0-9a-f]+|[0-9]+);/gi,entity=>{const n=entity[2].toLowerCase()==="x"?parseInt(entity.slice(3,-1),16):parseInt(entity.slice(2,-1),10);return n===9||n===10||n===13||n===32?" ":entity;}).replace(/\[\s*(https?:\/\/[^\]\s]+)\s*\]\(\s*https?:\/\/[^\s)]+\s*\)/gi,"$1").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[\t ]+$/g,"")).join("\n").trim();}
@@ -371,6 +391,70 @@ export default {
       const response = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_name,identity,serial_number,model,routeros_version,integration_status,subscription_status,created_at,businesses(name)&order=created_at.desc");
       if (!response.ok) return fail("admin_router_list_unavailable", 502);
       return json({ ok: true, routers: await response.json() });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/vouchers") {
+      const user = await authenticatedUser(request, env);
+      if (!user) return fail("authentication_required", 401);
+      let body;
+      try { body = await readJson(request, 8192); } catch (error) { return fail(error.message, 400); }
+      const routerId = typeof body.router_id === "string" ? body.router_id : "";
+      const packageId = typeof body.package_id === "string" ? body.package_id : "";
+      const quantity = Number(body.quantity);
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuid.test(routerId) || !uuid.test(packageId)) return fail("invalid_router_or_package");
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) return fail("quantity_must_be_1_to_100");
+      const ownership = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
+      if (!ownership.ok) return fail("router_ownership_check_failed", 502);
+      const owned = (await ownership.json())[0];
+      if (!owned) return fail("approved_router_not_found", 404);
+      const packageResponse = await supabaseRequest(env, "/rest/v1/voucher_packages?select=id,code,name,price_tzs,time_mode,included_seconds,validity_seconds&id=eq." + encodeURIComponent(packageId) + "&active=eq.true");
+      if (!packageResponse.ok) return fail("package_lookup_failed", 502);
+      const pkg = (await packageResponse.json())[0];
+      if (!pkg) return fail("active_package_not_found", 404);
+      const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+      const generated = [];
+      const rows = [];
+      for (let i = 0; i < quantity; i++) {
+        const bytes = crypto.getRandomValues(new Uint8Array(12));
+        let part = "";
+        for (const b of bytes) part += alphabet[b & 31];
+        const code = "EAM-" + part.slice(0, 6) + "-" + part.slice(6);
+        const hash = await sha256Hex(code);
+        generated.push({ code, hash });
+        rows.push({
+          business_id: owned.business_id,
+          router_id: routerId,
+          package_id: pkg.id,
+          code_hash: "\\\\x" + hash,
+          code_hint: code.slice(-4),
+          amount_tzs: pkg.price_tzs,
+          time_mode: pkg.time_mode,
+          included_seconds: pkg.included_seconds,
+          validity_seconds: pkg.validity_seconds,
+          status: "unused",
+          created_by: user.id
+        });
+      }
+      const saved = await supabaseRequest(env, "/rest/v1/vouchers", {
+        method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify(rows)
+      });
+      if (!saved.ok) return fail("voucher_creation_failed", 502);
+      return json({ ok: true, count: generated.length, vouchers: generated.map(v => ({ code: v.code })) }, 201);
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/vouchers") {
+      const user = await authenticatedUser(request, env);
+      if (!user) return fail("authentication_required", 401);
+      const routerId = url.searchParams.get("router_id") || "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId)) return fail("invalid_router_id");
+      const ownership = await supabaseRequest(env, "/rest/v1/routers?select=id,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
+      if (!ownership.ok) return fail("router_ownership_check_failed", 502);
+      if (!(await ownership.json()).length) return fail("approved_router_not_found", 404);
+      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
+      if (!response.ok) return fail("voucher_list_unavailable", 502);
+      const vouchers = (await response.json()).map(v => ({ ...v, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
+      return json({ ok: true, vouchers });
     }
 
     if (request.method === "POST" && url.pathname === "/api/businesses") {
