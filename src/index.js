@@ -497,11 +497,16 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/vouchers/legacy/verify") {
       let body;
       try { body = await readJson(request, 4096); } catch (error) { return fail(error.message, 400); }
+      const user = await authenticatedUser(request, env);
+      if (!user) return fail("authentication_required", 401);
       const routerId = typeof body.router_id === "string" ? body.router_id : "";
       const username = typeof body.username === "string" ? body.username.trim().toUpperCase() : "";
       const password = typeof body.password === "string" ? body.password : "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) ||
           !/^EAM[A-Z0-9-]{3,24}$/.test(username) || password.length < 1 || password.length > 128) return fail("invalid_voucher_credentials", 400);
+      const ownerCheck = await supabaseRequest(env, "/rest/v1/routers?select=id,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
+      if (!ownerCheck.ok) return fail("router_ownership_check_failed", 502);
+      if (!(await ownerCheck.json()).length) return fail("approved_router_not_found", 404);
       const lookup = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=username,password_salt,password_hash,amount_tzs,included_seconds,used_seconds,status,is_currently_active,package_id,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&username_normalized=eq." + encodeURIComponent(username) + "&limit=1");
       if (!lookup.ok) return fail("legacy_voucher_lookup_failed", 502);
       const row = (await lookup.json())[0];
