@@ -8,4 +8,30 @@
 <div class="stat"><span>Muda uliobaki</span><strong>$(session-time-left)</strong></div>
 <div class="stat"><span>Matumizi ya kupakua</span><strong>$(bytes-in-nice)</strong></div>
 <div class="stat"><span>Matumizi ya kupakia</span><strong>$(bytes-out-nice)</strong></div>
-<a href="$(link-logout)">Toka kwenye Wi-Fi</a><p class="muted">Powered by EAM VENTURES</p></main></body></html>
+<a id="logoutLink" href="$(link-logout)">Toka kwenye Wi-Fi</a><p class="muted">Powered by EAM VENTURES</p></main>
+<script src="/eam-config.js"></script>
+<script>
+(function(){
+  var config=window.EAM_WIFI_CONFIG||{};
+  var sessionId="",deviceToken="";
+  try{sessionId=localStorage.getItem("eam_wifi_session_id")||"";deviceToken=localStorage.getItem("eam_wifi_device_token")||"";}catch(e){}
+  if(!sessionId||!/^[0-9a-f-]{36}$/i.test(sessionId)||!/^[0-9a-f]{64}$/.test(deviceToken))return;
+  var api=(config.apiBase||"https://muhibu.eckson.workers.dev");
+  var stopped=false;
+  async function heartbeat(){
+    if(stopped)return;
+    try{
+      var r=await fetch(api+"/api/vouchers/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:sessionId,device_token:deviceToken}),cache:"no-store"});
+      var d=await r.json().catch(function(){return {};});
+      if(!r.ok||!d.ok){stopped=true;var note=document.createElement("p");note.className="muted";note.textContent="Ufuatiliaji wa muda wa vocha umesimama: "+(d.error||"hitilafu ya mtandao");document.querySelector(".panel").appendChild(note);}
+    }catch(e){}
+  }
+  heartbeat();
+  var timer=setInterval(heartbeat,45000);
+  document.getElementById("logoutLink").addEventListener("click",function(event){
+    event.preventDefault();stopped=true;clearInterval(timer);
+    var target=this.href;
+    fetch(api+"/api/vouchers/disconnect",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:sessionId,device_token:deviceToken}),keepalive:true}).catch(function(){}).finally(function(){location.href=target;});
+  });
+})();
+</script></body></html>
