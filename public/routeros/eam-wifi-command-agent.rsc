@@ -23,7 +23,7 @@
   :if ([:typeof $tokenEnd]="nil") do={ :error "existing_token_end_not_found" }
   :local token [:pick $heartbeatSource $tokenStart $tokenEnd]
   :if ([:len $token]!=64) do={ :error "existing_token_invalid_length" }
-  :local payload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\"}")
+  :local payload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\"}")
   :local response [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload check-certificate=yes output=user as-value]
   :local result [:deserialize from=json value=($response->"data")]
   :foreach command in=($result->"commands") do={
@@ -73,7 +73,7 @@
     }
     :local okJson "true"
     :if (!$ok) do={ :set okJson "false" }
-    :local ackBody ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"command_id\\\":\\\"" . $commandId . "\\\",\\\"ok\\\":" . $okJson . ",\\\"error\\\":\\\"" . $errorText . "\\\"}")
+    :local ackBody ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"command_id\":\"" . $commandId . "\",\"ok\":" . $okJson . ",\"error\":\"" . $errorText . "\"}")
     :local ackResponse [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/commands/ack" http-method=post http-header-field="Content-Type: application/json" http-data=$ackBody check-certificate=yes output=user as-value]
     :log info ("EAM-WIFI command ".$commandId." result=".$ok)
   }
