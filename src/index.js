@@ -503,10 +503,14 @@ export default {
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (!uuid.test(routerId) || !uuid.test(packageId)) return fail("invalid_router_or_package");
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) return fail("quantity_must_be_1_to_100");
-      const ownership = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
+      const ownership = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,subscription_status,trial_ends_at,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
       if (!ownership.ok) return fail("router_ownership_check_failed", 502);
       const owned = (await ownership.json())[0];
       if (!owned) return fail("approved_router_not_found", 404);
+      const trialStillValid = owned.subscription_status === "trial" && owned.trial_ends_at && new Date(owned.trial_ends_at).getTime() > Date.now();
+      if (owned.subscription_status !== "active" && !trialStillValid) {
+        return fail("router_subscription_inactive", 402);
+      }
       const packageResponse = await supabaseRequest(env, "/rest/v1/voucher_packages?select=id,code,name,price_tzs,time_mode,included_seconds,validity_seconds&id=eq." + encodeURIComponent(packageId) + "&active=eq.true");
       if (!packageResponse.ok) return fail("package_lookup_failed", 502);
       const pkg = (await packageResponse.json())[0];
