@@ -9,9 +9,12 @@
   # RouterOS 7.x. Keep the existing router ID and token.
   # Read the existing token locally from the existing heartbeat script.
   :local routerId "591a63da-3c86-4ec7-ad1d-404f91a7f587"
-  :local heartbeatIds [/system script find where name="eam-wifi-heartbeat"]
-  :if ([:len $heartbeatIds]=0) do={ :error "existing_heartbeat_script_not_found" }
-  :local heartbeatSource [/system script get [:pick $heartbeatIds 0] source]
+  :local heartbeatId ""
+  :foreach scriptId in=[/system script find] do={
+    :if ([/system script get $scriptId name]="eam-wifi-heartbeat") do={ :set heartbeatId $scriptId }
+  }
+  :if ($heartbeatId="") do={ :error "existing_heartbeat_script_not_found" }
+  :local heartbeatSource [/system script get $heartbeatId source]
   :local tokenMarker ":local token \""
   :local tokenStart [:find $heartbeatSource $tokenMarker]
   :if ([:typeof $tokenStart]="nil") do={ :error "existing_token_not_found_in_heartbeat" }
@@ -67,7 +70,10 @@
       :set ok false
       :set err $applyError
     }
-    :local ackBody [:serialize to=json value={router_id=$routerId;token=$token;command_id=$commandId;ok=$ok;error=$err} options=json.no-string-conversion]
+    :local okJson "true"
+    :local errorJson ""
+    :if (!$ok) do={ :set okJson "false"; :set errorJson "command_failed" }
+    :local ackBody ("{\\"router_id\\":\\"" . $routerId . "\\",\\"token\\":\\"" . $token . "\\",\\"command_id\\":\\"" . $commandId . "\\",\\"ok\\":" . $okJson . ",\\"error\\":\\"" . $errorJson . "\\"}")
     :local ackResponse [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/commands/ack" http-method=post http-header-field="Content-Type: application/json" http-data=$ackBody check-certificate=yes output=user as-value]
     :log info ("EAM-WIFI command ".$commandId." result=".$ok)
   }
