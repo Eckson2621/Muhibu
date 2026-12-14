@@ -35,6 +35,9 @@
         :local existing [/ip hotspot user find where comment=$voucherId]
         :if ([:len $existing]=0) do={
           /ip hotspot user add name=$username password=$password server=all profile=default limit-uptime=$limit comment=$voucherId
+        } else={
+          :local existingId [:pick $existing 0]
+          /ip hotspot user set $existingId name=$username password=$password limit-uptime=$limit disabled=no
         }
       } else={
         :if ($commandType="voucher_disable") do={
