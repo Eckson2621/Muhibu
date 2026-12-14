@@ -73,7 +73,7 @@
     :local okJson "true"
     :local errorJson ""
     :if (!$ok) do={ :set okJson "false"; :set errorJson "command_failed" }
-    :local ackBody ("{\\"router_id\\":\\"" . $routerId . "\\",\\"token\\":\\"" . $token . "\\",\\"command_id\\":\\"" . $commandId . "\\",\\"ok\\":" . $okJson . ",\\"error\\":\\"" . $errorJson . "\\"}")
+    :local ackBody ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"command_id\":\"" . $commandId . "\",\"ok\":" . $okJson . ",\"error\":\"" . $errorJson . "\"}")
     :local ackResponse [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/commands/ack" http-method=post http-header-field="Content-Type: application/json" http-data=$ackBody check-certificate=yes output=user as-value]
     :log info ("EAM-WIFI command ".$commandId." result=".$ok)
   }
