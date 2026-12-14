@@ -309,7 +309,7 @@ export default {
         '}',
         '/system scheduler add name="eam-wifi-heartbeat" interval=1m on-event="/system script run eam-wifi-heartbeat"',
         '/system script run eam-wifi-heartbeat'
-      ].join("\\n");
+      ].join("\n");
       return json({ ok: true, router_id: routerId, routeros_script: script, token_once: true });
     }
 
