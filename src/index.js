@@ -1,3 +1,63 @@
+const APP_HTML = String.raw\`<!doctype html>
+<html lang="sw">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071b2b"><title>EAM-WIFI</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,Arial,sans-serif;background:#071b2b;color:#edf6ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#123d55 0,transparent 38%),#071b2b;min-height:100vh}
+main{max-width:980px;margin:auto;padding:26px 16px 60px}.brand{display:flex;align-items:center;gap:12px;margin:10px 0 28px}.mark{width:46px;height:46px;border-radius:14px;background:#13b8a6;color:#042b31;display:grid;place-items:center;font-weight:900;font-size:20px}.brand h1{font-size:22px;margin:0}.brand p{margin:3px 0 0;color:#a9c1d1;font-size:13px}
+.hero{padding:26px 0 18px}.hero h2{font-size:clamp(28px,6vw,42px);line-height:1.08;margin:0 0 12px}.hero p{color:#b8ccda;max-width:640px;line-height:1.6;margin:0}
+.panel{background:#102b3d;border:1px solid #24475b;border-radius:18px;padding:20px;margin:18px 0;box-shadow:0 16px 45px #0002}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.field{display:grid;gap:7px;margin:12px 0}.field label{font-size:13px;color:#b8ccda}.field input,.field select{width:100%;padding:13px 14px;border-radius:11px;border:1px solid #35566a;background:#081f30;color:white;font-size:15px;outline:none}.field input:focus{border-color:#16c5b3}
+button{border:0;border-radius:11px;background:#16b8a8;color:#05252b;font-weight:800;padding:13px 17px;font-size:14px;cursor:pointer}button.secondary{background:#24485b;color:#edf6ff}button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.muted{color:#a9c1d1;font-size:13px}.notice{padding:12px 14px;border-radius:10px;background:#183e50;color:#d9f7f3;margin:12px 0;display:none;line-height:1.5}.notice.error{background:#512d37;color:#ffe0e5}.tabs{display:flex;gap:8px;margin:12px 0 20px}.tabs button{flex:1}.tabs button.active{background:#e6fbf7;color:#062b31}
+.card{background:#0a2233;border:1px solid #2b4d60;border-radius:14px;padding:15px}.card h3{margin:0 0 7px;font-size:16px}.price{font-size:24px;font-weight:850;color:#62e0d1}.status{display:inline-block;border-radius:30px;padding:5px 9px;background:#29495a;color:#d5eaf3;font-size:12px}
+header.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h2.section{font-size:20px;margin:0 0 14px}.hidden{display:none!important}
+@media(max-width:520px){main{padding:18px 13px 40px}.panel{padding:16px}.hero{padding-top:10px}}
+</style></head>
+<body><main>
+<div class="brand"><div class="mark">E</div><div><h1>EAM-WIFI</h1><p>Usimamizi wa Hotspot na Vocha</p></div></div>
+<section class="hero"><h2>Karibu kwenye EAM-WIFI</h2><p>Dhibiti biashara yako ya Wi-Fi, angalia vifurushi na sajili biashara yako. Mfumo huu unatumia akaunti yako binafsi na taarifa zako zinalindwa.</p></section>
+<section id="auth" class="panel">
+<div class="tabs"><button id="loginTab" class="active" type="button">Ingia</button><button id="signupTab" class="secondary" type="button">Fungua akaunti</button></div>
+<div id="authNotice" class="notice" role="status"></div>
+<form id="authForm">
+<div id="nameWrap" class="field hidden"><label for="fullName">Jina kamili</label><input id="fullName" autocomplete="name" maxlength="100"></div>
+<div class="field"><label for="email">Barua pepe</label><input id="email" type="email" autocomplete="email" required maxlength="254"></div>
+<div class="field"><label for="password">Nenosiri</label><input id="password" type="password" autocomplete="current-password" required minlength="8"></div>
+<button id="authSubmit" type="submit">Ingia kwenye akaunti</button>
+</form><p class="muted">Tumia nenosiri lenye angalau herufi 8. Usimpe mtu mwingine nenosiri lako.</p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="panel"><header class="row"><div><div class="muted">Umeingia kama</div><strong id="userEmail"></strong></div><button id="logout" class="secondary" type="button">Toka</button></header><div id="dashNotice" class="notice"></div></div>
+<div class="panel"><h2 class="section">Sajili biashara yako</h2><form id="businessForm"><div class="grid">
+<div class="field"><label for="businessName">Jina la biashara</label><input id="businessName" required minlength="2" maxlength="120" placeholder="Mfano: EAM Wi-Fi Mtae"></div>
+<div class="field"><label for="businessType">Aina ya biashara</label><select id="businessType"><option value="wifi">Wi-Fi / Hotspot</option><option value="hotspot">Hotspot pekee</option><option value="other">Nyingine</option></select></div>
+<div class="field"><label for="businessPhone">Namba ya simu</label><input id="businessPhone" maxlength="24" placeholder="07XXXXXXXX"></div>
+<div class="field"><label for="businessLocation">Eneo la biashara</label><input id="businessLocation" maxlength="240" placeholder="Kijiji/Mtaa, Wilaya"></div></div><button id="businessSubmit" type="submit">Tuma ombi la usajili</button></form><p class="muted">Ombi litaonekana kama linasubiri idhini hadi msimamizi alipitie.</p></div>
+<div class="panel"><h2 class="section">Vifurushi vya vocha</h2><div id="packages" class="grid"><p class="muted">Inapakia vifurushi…</p></div></div>
+<div class="panel"><h2 class="section">Biashara zangu</h2><div id="businesses" class="grid"><p class="muted">Inapakia taarifa…</p></div></div>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://lkdwpyddrdaqgofbobsc.supabase.co";
+const SUPABASE_KEY="sb_publishable_Y6xFWQtMmXHEsPcii01ePA_lx_PUkkX";
+let accessToken="",mode="login";
+const $=id=>document.getElementById(id);
+function notice(id,msg,error=false){const el=$(id);el.textContent=msg;el.classList.toggle("error",error);el.style.display="block"}
+function clearNotice(id){$(id).style.display="none"}
+function setMode(next){mode=next;$("loginTab").classList.toggle("active",mode==="login");$("signupTab").classList.toggle("active",mode==="signup");$("loginTab").classList.toggle("secondary",mode!=="login");$("signupTab").classList.toggle("secondary",mode!=="signup");$("nameWrap").classList.toggle("hidden",mode!=="signup");$("authSubmit").textContent=mode==="login"?"Ingia kwenye akaunti":"Fungua akaunti"}
+$("loginTab").onclick=()=>setMode("login");$("signupTab").onclick=()=>setMode("signup");
+async function authRequest(path,body){const r=await fetch(SUPABASE_URL+"/auth/v1/"+path,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||d.message||d.error_description||d.error||"Imeshindikana. Hakiki taarifa ulizoingiza.");return d}
+$("authForm").onsubmit=async e=>{e.preventDefault();clearNotice("authNotice");const btn=$("authSubmit");btn.disabled=true;try{const email=$("email").value.trim(),password=$("password").value;let data;if(mode==="login"){data=await authRequest("token?grant_type=password",{email,password})}else{data=await authRequest("signup",{email,password,data:{full_name:$("fullName").value.trim()}});if(!data.access_token){notice("authNotice","Akaunti imetengenezwa. Fungua barua pepe yako kuthibitisha akaunti, kisha urudi kuingia.");return}}accessToken=data.access_token;showDashboard(data.user||{});}catch(err){notice("authNotice",err.message,true)}finally{btn.disabled=false}};
+async function api(path,options={}){const r=await fetch(path,{...options,headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Ombi halijafanikiwa");return d}
+async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;await Promise.all([loadPackages(),loadBusinesses()])}
+async function loadPackages(){try{const d=await api("/api/packages");$("packages").innerHTML="";if(!d.packages?.length){$("packages").textContent="Hakuna vifurushi vilivyowekwa.";return}for(const p of d.packages){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=p.name||p.code;const price=document.createElement("div");price.className="price";price.textContent="TSh "+Number(p.price_tzs).toLocaleString("en-US");const detail=document.createElement("p");detail.className="muted";detail.textContent=p.time_mode==="calendar"?"Muda wa kifurushi: siku za kalenda":("Muda wa matumizi: "+Math.round((p.included_seconds||0)/3600*10)/10+" saa");el.append(h,price,detail);$("packages").append(el)}}catch(e){$("packages").textContent="Vifurushi havijapatikana kwa sasa."}}
+async function loadBusinesses(){try{const d=await api("/api/businesses");$("businesses").innerHTML="";if(!d.businesses?.length){$("businesses").textContent="Bado hujasajili biashara.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status==="approved"?"Imeidhinishwa":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);$("businesses").append(el)}}catch(e){$("businesses").textContent="Imeshindikana kupakia biashara."}}
+$("businessForm").onsubmit=async e=>{e.preventDefault();const btn=$("businessSubmit");btn.disabled=true;try{const d=await api("/api/businesses",{method:"POST",body:JSON.stringify({name:$("businessName").value.trim(),business_type:$("businessType").value,phone:$("businessPhone").value.trim(),location:$("businessLocation").value.trim()})});notice("dashNotice","Ombi la "+d.business.name+" limetumwa. Linasubiri idhini.");$("businessForm").reset();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true)}finally{btn.disabled=false}};
+$("logout").onclick=()=>{accessToken="";$("dashboard").classList.add("hidden");$("auth").classList.remove("hidden");$("password").value="";clearNotice("authNotice");clearNotice("dashNotice")};
+</script></body></html>\`;
+
 const corsHeaders = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,OPTIONS",
@@ -64,6 +124,10 @@ const requireBackend = (env) =>
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
+      return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
