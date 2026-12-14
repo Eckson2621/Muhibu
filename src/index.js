@@ -312,6 +312,25 @@ export default {
         method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify(patch)
       });
       if (!updated.ok) return fail("router_checkin_update_failed", 502);
+      const expiredLookup = await supabaseRequest(env, "/rest/v1/vouchers?select=id&router_id=eq." + encodeURIComponent(routerId) + "&status=eq.active&expires_at=lte." + encodeURIComponent(now) + "&limit=100");
+      if (!expiredLookup.ok) return fail("voucher_expiry_lookup_failed", 502);
+      const expiredVouchers = await expiredLookup.json();
+      if (expiredVouchers.length) {
+        const expiryCommands = expiredVouchers.map(v => ({
+          router_id: routerId,
+          command_type: "voucher_disable",
+          payload: { voucher_id: v.id }
+        }));
+        const expiryQueued = await supabaseRequest(env, "/rest/v1/router_commands", {
+          method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify(expiryCommands)
+        });
+        if (!expiryQueued.ok) return fail("voucher_expiry_queue_failed", 502);
+        const expiredIds = expiredVouchers.map(v => v.id);
+        const expirySaved = await supabaseRequest(env, "/rest/v1/vouchers?id=in.(" + expiredIds.map(encodeURIComponent).join(",") + ")", {
+          method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "expired" })
+        });
+        if (!expirySaved.ok) return fail("voucher_expiry_update_failed", 502);
+      }
       const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload&router_id=eq." + encodeURIComponent(routerId) + "&status=eq.pending&order=created_at.asc&limit=20");
       if (!queued.ok) return fail("router_command_queue_unavailable", 502);
       const commands = await queued.json();
