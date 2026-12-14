@@ -265,7 +265,7 @@ export default {
       if (!lookup.ok) return fail("router_lookup_failed", 502);
       const rows = await lookup.json();
       const router = rows[0];
-      const stored = typeof router?.router_token_hash === "string" ? router.router_token_hash.replace(/^\\\\x/i, "").toLowerCase() : "";
+      const stored = typeof router?.router_token_hash === "string" ? (router.router_token_hash.startsWith("\\x") ? router.router_token_hash.slice(2) : router.router_token_hash).toLowerCase() : "";
       const supplied = await sha256Hex(token);
       if (!router || !safeEqual(stored, supplied)) return fail("invalid_router_credentials", 401);
       const businessCheck = await supabaseRequest(env, "/rest/v1/businesses?select=id&id=eq." + encodeURIComponent(router.business_id) + "&status=eq.approved");
@@ -284,7 +284,7 @@ export default {
       return json({ ok: true, status: "online", checked_at: now });
     }
 
-    if (request.method === "POST" && /^\\/api\\/routers\\/[0-9a-f-]+\\/pair$/i.test(url.pathname)) {
+    if (request.method === "POST" && url.pathname.startsWith("/api/routers/") && url.pathname.endsWith("/pair")) {
       const user = await authenticatedUser(request, env);
       if (!user) return fail("authentication_required", 401);
       const routerId = url.pathname.split("/")[3];
