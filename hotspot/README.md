@@ -23,3 +23,14 @@ The one-field voucher form sends the same code as username and password. This ma
 - Do not enable PAP just to make the page work. Keep the router's existing secure Hotspot authentication methods.
 - Do not delete the original Hotspot files until the new page has been tested.
 - This folder is a RouterOS upload package. It is not served automatically by the Cloudflare Worker and does not itself configure the MikroTik router.
+
+
+## EAM-WIFI session tracking (Router 1)
+- `eam-config.js` identifies the registered router and the EAM-WIFI API. It contains no router pairing token or service-role key.
+- New EAM-WIFI voucher codes are validated against Supabase before MikroTik receives the login credentials.
+- The browser device token is random and stored locally on the customer device; the session ID is stored after activation.
+- The status popup sends a heartbeat every 45 seconds and closes the EAM-WIFI session when the customer uses the logout link.
+- Older voucher formats that do not match the new `EAM-XXXXXXXX-XXXXXXXX` format continue to use MikroTik's direct login path.
+- Keep the MikroTik Hotspot status popup enabled so the status page remains open while the customer is connected. RouterOS `limit-uptime` remains the local enforcement mechanism for uptime packages.
+- For another router, generate a matching `eam-config.js` with that router's registered UUID. Do not reuse Router 1's UUID on a different router.
+- This browser heartbeat is an additional usage/session record; it is not a substitute for verifying RouterOS active-user state. Test with a single voucher before customer rollout.
