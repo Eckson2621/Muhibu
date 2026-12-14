@@ -4,7 +4,8 @@
 # /system script eam-wifi-heartbeat. Do not generate a new token.
 :local routerId "591a63da-3c86-4ec7-ad1d-404f91a7f587"
 :local token "REPLACE_WITH_EXISTING_ROUTER_TOKEN_64_HEX"
-:local response [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=("{\\"router_id\\":\\"".$routerId."\\",\\"token\\":\\"".$token."\\"}") check-certificate=yes output=user as-value]
+:local payload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\"}")
+:local response [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload check-certificate=yes output=user as-value]
 :local result [:deserialize from=json value=($response->"data")]
 :foreach command in=($result->"commands") do={
   :local commandId ($command->"id")
@@ -44,7 +45,7 @@
     :set ok false
     :set err $applyError
   }
-  :local ackBody [:serialize to=json options=json.no-string-conversion value={router_id=$routerId;token=$token;command_id=$commandId;ok=$ok;error=$err}]
+  :local ackBody [:serialize to=json value={router_id=$routerId;token=$token;command_id=$commandId;ok=$ok;error=$err} options=json.no-string-conversion]
   :local ackResponse [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/commands/ack" http-method=post http-header-field="Content-Type: application/json" http-data=$ackBody check-certificate=yes output=user as-value]
   :log info ("EAM-WIFI command ".$commandId." result=".$ok)
 }
