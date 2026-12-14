@@ -169,6 +169,7 @@ export default {
         ok: true,
         service: "EAM-WIFI New API",
         status: "running",
+        build_id: "2026-12-14-mikrotik-pair-guard-2",
         timestamp: new Date().toISOString(),
       });
     }
