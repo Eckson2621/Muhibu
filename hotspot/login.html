@@ -69,7 +69,8 @@
       if(!/^[0-9a-f]{64}$/.test(token)){
         var bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
         token=Array.from(bytes).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
-        try{localStorage.setItem(key,token);}catch(e){}
+        try{localStorage.setItem(key,token);if(localStorage.getItem(key)!==token)throw new Error("storage_unavailable");}
+        catch(e){throw new Error("Kifaa hakihifadhi taarifa za session. Ruhusu local storage kisha jaribu tena.");}
       }
       return token;
     }
@@ -94,7 +95,8 @@
         };
         throw new Error(errors[data.error]||"Imeshindikana kuthibitisha vocha. Jaribu tena au wasiliana na msimamizi.");
       }
-      try{localStorage.setItem("eam_wifi_session_id",data.session_id);}catch(e){}
+      try{localStorage.setItem("eam_wifi_session_id",data.session_id);if(localStorage.getItem("eam_wifi_session_id")!==data.session_id)throw new Error("storage_unavailable");}
+      catch(e){throw new Error("Imeshindikana kuhifadhi session kwenye kifaa. Washa local storage kisha jaribu tena.");}
       return data;
     }
     function eamContinueLogin(code){
