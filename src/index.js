@@ -285,7 +285,7 @@ export default {
       const routerId = typeof body.router_id === "string" ? body.router_id : "";
       const token = typeof body.token === "string" ? body.token : "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) || !/^[0-9a-f]{64}$/.test(token)) return fail("invalid_router_credentials", 401);
-      const lookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,first_seen_at,trial_started_at,trial_ends_at,subscription_status&id=eq." + encodeURIComponent(routerId));
+      const lookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,first_seen_at,subscription_status&id=eq." + encodeURIComponent(routerId));
       if (!lookup.ok) return fail("router_lookup_failed", 502);
       const rows = await lookup.json();
       const router = rows[0];
@@ -298,13 +298,6 @@ export default {
       const now = new Date().toISOString();
       const patch = { integration_status: "online", last_seen_at: now, updated_at: now };
       if (!router.first_seen_at) patch.first_seen_at = now;
-      if (router.subscription_status === "trial_pending" && !router.trial_started_at) {
-        patch.trial_started_at = now;
-        patch.trial_ends_at = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-        patch.subscription_status = "trial";
-      } else if (router.subscription_status === "trial" && router.trial_ends_at && new Date(router.trial_ends_at).getTime() <= Date.now()) {
-        patch.subscription_status = "expired";
-      }
       if (typeof body.identity === "string" && body.identity.length <= 120) patch.identity = body.identity;
       if (typeof body.model === "string" && body.model.length <= 120) patch.model = body.model;
       if (typeof body.routeros_version === "string" && body.routeros_version.length <= 40) patch.routeros_version = body.routeros_version;
@@ -404,7 +397,7 @@ export default {
       if (!(await ownerCheck.json()).length) return fail("approved_business_required", 403);
       const response = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_name,model,serial_number,identity,routeros_version,integration_status,subscription_status,created_at", {
         method: "POST", headers: { prefer: "return=representation" },
-        body: JSON.stringify({ business_id: businessId, router_name: routerName, model: model || null, serial_number: serial || null, identity: identity || null, routeros_version: version || null, integration_status: "not_configured", subscription_status: "trial_pending" })
+        body: JSON.stringify({ business_id: businessId, router_name: routerName, model: model || null, serial_number: serial || null, identity: identity || null, routeros_version: version || null, integration_status: "not_configured", subscription_status: "active" })
       });
       if (!response.ok) return fail("router_registration_failed", 502);
       const rows = await response.json();
@@ -503,14 +496,11 @@ export default {
       const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (!uuid.test(routerId) || !uuid.test(packageId)) return fail("invalid_router_or_package");
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) return fail("quantity_must_be_1_to_100");
-      const ownership = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,subscription_status,trial_ends_at,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
+      const ownership = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,subscription_status,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
       if (!ownership.ok) return fail("router_ownership_check_failed", 502);
       const owned = (await ownership.json())[0];
       if (!owned) return fail("approved_router_not_found", 404);
-      const trialStillValid = owned.subscription_status === "trial" && owned.trial_ends_at && new Date(owned.trial_ends_at).getTime() > Date.now();
-      if (owned.subscription_status !== "active" && !trialStillValid) {
-        return fail("router_subscription_inactive", 402);
-      }
+      if (owned.subscription_status !== "active") return fail("router_subscription_inactive", 402);
       const packageResponse = await supabaseRequest(env, "/rest/v1/voucher_packages?select=id,code,name,price_tzs,time_mode,included_seconds,validity_seconds&id=eq." + encodeURIComponent(packageId) + "&active=eq.true");
       if (!packageResponse.ok) return fail("package_lookup_failed", 502);
       const pkg = (await packageResponse.json())[0];
