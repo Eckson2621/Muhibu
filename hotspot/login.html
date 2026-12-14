@@ -38,6 +38,7 @@
       <h2>Karibu kwenye mtandao</h2>
       <p class="intro">Ingiza namba ya vocha uliyopewa ili kuendelea kutumia intaneti.</p>
       <div id="errorBox" class="error">$(error)</div>
+      <div id="apiError" class="error" role="alert"></div>
       <form name="login" action="$(link-login-only)" method="post" $(if chap-id) onsubmit="return doLogin()" $(endif)>
         <input type="hidden" name="dst" value="$(link-orig)">
         <input type="hidden" name="popup" value="true">
@@ -50,7 +51,9 @@
     </section>
     <footer>Powered by EAM VENTURES</footer>
   </main>
+  <script src="/eam-config.js"></script>
   $(if chap-id)
+  <script>window.eamChapMode=true;</script>
   <form name="sendin" action="$(link-login-only)" method="post" style="display:none">
     <input type="hidden" name="username">
     <input type="hidden" name="password">
@@ -59,21 +62,87 @@
   </form>
   <script src="/md5.js"></script>
   <script>
+    var eamLoginBusy=false;
+    function eamShowError(message){
+      var box=document.getElementById("apiError");
+      box.textContent=message;
+      box.style.display="block";
+      var button=document.getElementById("connect");
+      button.disabled=false;button.textContent="JARIBU TENA";
+      eamLoginBusy=false;
+    }
+    function eamDeviceToken(){
+      var key="eam_wifi_device_token";
+      var token="";
+      try{token=localStorage.getItem(key)||"";}catch(e){}
+      if(!/^[0-9a-f]{64}$/.test(token)){
+        var bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
+        token=Array.from(bytes).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
+        try{localStorage.setItem(key,token);}catch(e){}
+      }
+      return token;
+    }
+    async function eamActivateVoucher(code){
+      if(!/^EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code))return {legacy:true};
+      var config=window.EAM_WIFI_CONFIG||{};
+      if(!config.routerId)throw new Error("Taarifa za router hazijawekwa kwenye captive portal.");
+      var response=await fetch((config.apiBase||"https://muhibu.eckson.workers.dev")+"/api/vouchers/activate",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({router_id:config.routerId,code:code,device_token:eamDeviceToken(),mac_address:"$(mac)"})
+      });
+      var data=await response.json().catch(function(){return {};});
+      if(!response.ok||!data.ok){
+        var errors={
+          invalid_voucher:"Vocha haijatambuliwa. Hakikisha umeandika namba sahihi.",
+          voucher_expired:"Muda wa vocha hii umeisha.",
+          voucher_revoked:"Vocha hii imefutwa na msimamizi.",
+          voucher_exhausted:"Muda wa matumizi ya vocha hii umeisha.",
+          voucher_bound_to_another_device:"Vocha hii tayari imefungwa kwenye kifaa kingine.",
+          voucher_already_in_use:"Vocha hii inatumika kwenye kifaa kingine.",
+          router_not_authorized:"Router haijaidhinishwa kutumia vocha za mfumo."
+        };
+        throw new Error(errors[data.error]||"Imeshindikana kuthibitisha vocha. Jaribu tena au wasiliana na msimamizi.");
+      }
+      try{localStorage.setItem("eam_wifi_session_id",data.session_id);}catch(e){}
+      return data;
+    }
+    function eamContinueLogin(code){
+      eamActivateVoucher(code).then(function(){
+        if(window.eamChapMode){
+          document.sendin.username.value=code;
+          document.sendin.password.value=hexMD5("$(chap-id)"+code+"$(chap-challenge)");
+          document.sendin.submit();
+        }else{
+          document.getElementById("password").value=code;
+          document.forms.login.submit();
+        }
+      }).catch(function(error){eamShowError(error.message||"Imeshindikana kuunganisha.");});
+    }
     function doLogin(){
+      if(eamLoginBusy)return false;
       var code=document.getElementById("voucher").value.trim().toUpperCase();
-      if(!code){return false;}
-      document.sendin.username.value=code;
-      document.sendin.password.value=hexMD5("$(chap-id)"+code+"$(chap-challenge)");
-      document.sendin.submit();
+      if(!code)return false;
+      eamLoginBusy=true;
+      document.getElementById("voucher").value=code;
+      document.getElementById("connect").disabled=true;
+      document.getElementById("connect").textContent="INATHIBITISHA VOCHA…";
+      eamContinueLogin(code);
       return false;
     }
   </script>
   $(else)
   <script>
-    document.forms.login.addEventListener("submit",function(){
+    window.eamChapMode=false;
+    document.forms.login.addEventListener("submit",function(event){
+      if(eamLoginBusy){event.preventDefault();return;}
+      event.preventDefault();
       var code=document.getElementById("voucher").value.trim().toUpperCase();
+      if(!code)return;
+      eamLoginBusy=true;
       document.getElementById("voucher").value=code;
-      document.getElementById("password").value=code;
+      document.getElementById("connect").disabled=true;
+      document.getElementById("connect").textContent="INATHIBITISHA VOCHA…";
+      eamContinueLogin(code);
     });
   </script>
   $(endif)
