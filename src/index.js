@@ -419,7 +419,7 @@ export default {
       if (!router || !safeEqual(stored, await sha256Hex(token))) return fail("invalid_router_credentials", 401);
       const result = await supabaseRequest(env, "/rest/v1/router_commands?id=eq." + encodeURIComponent(commandId) + "&router_id=eq." + encodeURIComponent(routerId) + "&status=eq.pending", {
         method: "PATCH", headers: { prefer: "return=representation" },
-        body: JSON.stringify({ status: body.ok === false ? "failed" : "acknowledged", acknowledged_at: new Date().toISOString(), last_error: typeof body.error === "string" ? body.error.slice(0,300) : null })
+        body: JSON.stringify({ status: body.ok === false ? "failed" : "acknowledged", payload: {}, acknowledged_at: new Date().toISOString(), last_error: typeof body.error === "string" ? body.error.slice(0,300) : null })
       });
       if (!result.ok) return fail("command_ack_failed", 502);
       const rows = await result.json();
@@ -516,11 +516,32 @@ export default {
           created_by: user.id
         });
       }
-      const saved = await supabaseRequest(env, "/rest/v1/vouchers", {
-        method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify(rows)
+      const saved = await supabaseRequest(env, "/rest/v1/vouchers?select=id", {
+        method: "POST", headers: { prefer: "return=representation" }, body: JSON.stringify(rows)
       });
       if (!saved.ok) return fail("voucher_creation_failed", 502);
-      return json({ ok: true, count: generated.length, vouchers: generated.map(v => ({ code: v.code })) }, 201);
+      const savedVouchers = await saved.json();
+      if (!Array.isArray(savedVouchers) || savedVouchers.length !== generated.length) {
+        return json({ ok: true, count: generated.length, vouchers: generated.map(v => ({ code: v.code })), router_sync_status: "pending", warning: "voucher_saved_router_sync_unconfirmed" }, 201);
+      }
+      const commands = savedVouchers.map((voucher, index) => ({
+        router_id: routerId,
+        command_type: "voucher_upsert",
+        payload: {
+          voucher_id: voucher.id,
+          username: generated[index].code,
+          password: generated[index].code,
+          time_mode: pkg.time_mode,
+          included_seconds: pkg.included_seconds || null
+        }
+      }));
+      const queued = await supabaseRequest(env, "/rest/v1/router_commands", {
+        method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify(commands)
+      });
+      if (!queued.ok) {
+        return json({ ok: true, count: generated.length, vouchers: generated.map(v => ({ code: v.code })), router_sync_status: "pending", warning: "voucher_saved_but_router_queue_failed" }, 201);
+      }
+      return json({ ok: true, count: generated.length, vouchers: generated.map(v => ({ code: v.code })), router_sync_status: "queued" }, 201);
     }
 
     if (request.method === "GET" && url.pathname === "/api/vouchers") {
