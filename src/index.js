@@ -416,10 +416,10 @@ export default {
       const generated = [];
       const rows = [];
       for (let i = 0; i < quantity; i++) {
-        const bytes = crypto.getRandomValues(new Uint8Array(12));
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
         let part = "";
         for (const b of bytes) part += alphabet[b & 31];
-        const code = "EAM-" + part.slice(0, 6) + "-" + part.slice(6);
+        const code = "EAM-" + part.slice(0, 8) + "-" + part.slice(8);
         const hash = await sha256Hex(code);
         generated.push({ code, hash });
         rows.push({
