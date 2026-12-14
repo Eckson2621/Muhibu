@@ -57,11 +57,18 @@
           :foreach userId in=$matches do={
             :local username [/ip hotspot user get $userId name]
             /ip hotspot active remove [/ip hotspot active find where user=$username]
+            /ip hotspot cookie remove [/ip hotspot cookie find where user=$username]
             /ip hotspot user disable $userId
           }
         } else={
           :if ($commandType="voucher_remove") do={
-            /ip hotspot user remove [/ip hotspot user find where comment=$voucherId]
+            :local removeMatches [/ip hotspot user find where comment=$voucherId]
+            :foreach removeId in=$removeMatches do={
+              :local removeName [/ip hotspot user get $removeId name]
+              /ip hotspot active remove [/ip hotspot active find where user=$removeName]
+              /ip hotspot cookie remove [/ip hotspot cookie find where user=$removeName]
+              /ip hotspot user remove $removeId
+            }
           } else={
             :error "unknown_command_type"
           }
