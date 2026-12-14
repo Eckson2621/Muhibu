@@ -426,7 +426,7 @@ export default {
           business_id: owned.business_id,
           router_id: routerId,
           package_id: pkg.id,
-          code_hash: "\\\\x" + hash,
+          code_hash: "\\x" + hash,
           code_hint: code.slice(-4),
           amount_tzs: pkg.price_tzs,
           time_mode: pkg.time_mode,
