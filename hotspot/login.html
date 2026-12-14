@@ -52,15 +52,6 @@
     <footer>Powered by EAM VENTURES</footer>
   </main>
   <script src="/eam-config.js"></script>
-  $(if chap-id)
-  <script>window.eamChapMode=true;</script>
-  <form name="sendin" action="$(link-login-only)" method="post" style="display:none">
-    <input type="hidden" name="username">
-    <input type="hidden" name="password">
-    <input type="hidden" name="dst" value="$(link-orig)">
-    <input type="hidden" name="popup" value="true">
-  </form>
-  <script src="/md5.js"></script>
   <script>
     var eamLoginBusy=false;
     function eamShowError(message){
@@ -130,6 +121,16 @@
       return false;
     }
   </script>
+  $(if chap-id)
+  <script>window.eamChapMode=true;</script>
+  <form name="sendin" action="$(link-login-only)" method="post" style="display:none">
+    <input type="hidden" name="username">
+    <input type="hidden" name="password">
+    <input type="hidden" name="dst" value="$(link-orig)">
+    <input type="hidden" name="popup" value="true">
+  </form>
+  <script src="/md5.js"></script>
+
   $(else)
   <script>
     window.eamChapMode=false;
@@ -151,11 +152,7 @@
       var e=document.getElementById("errorBox");
       var raw=(e.textContent||"").trim();
       if(raw && raw!=="$(error)"){e.style.display="block";}
-      var f=document.forms.login;
-      f.addEventListener("submit",function(){
-        var b=document.getElementById("connect");
-        b.disabled=true;b.textContent="INAUNGANISHA…";
-      });
+
     })();
   </script>
 </body>
