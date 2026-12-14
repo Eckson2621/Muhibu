@@ -34,3 +34,7 @@ The one-field voucher form sends the same code as username and password. This ma
 - Keep the MikroTik Hotspot status popup enabled so the status page remains open while the customer is connected. RouterOS `limit-uptime` remains the local enforcement mechanism for uptime packages.
 - For another router, generate a matching `eam-config.js` with that router's registered UUID. Do not reuse Router 1's UUID on a different router.
 - This browser heartbeat is an additional usage/session record; it is not a substitute for verifying RouterOS active-user state. Test with a single voucher before customer rollout.
+
+
+## Router command-sync update
+The EAM-WIFI dashboard now validates the longer command-sync script and shows **Sasisha amri za MikroTik** for an already-online router. This action rotates the router pairing token. It must only be used when ready to install the newly generated `.rsc` on that same router; the previous token stops working immediately after rotation. Do not generate the update and leave the old script installed. After import, verify the router returns online and the queued voucher commands change from pending to acknowledged in the dashboard/Supabase before giving vouchers to customers.
