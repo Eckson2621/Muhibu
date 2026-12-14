@@ -1,17 +1,25 @@
 # EAM-WIFI RouterOS 7 command agent installer
-# Before importing, replace REPLACE_WITH_EXISTING_ROUTER_TOKEN_64_HEX with
-# the token already inside /system script eam-wifi-heartbeat.
-# Do not create a new token and do not remove the existing heartbeat script.
+# Reuses the token already stored in /system script eam-wifi-heartbeat.
+# Does not rotate the token or replace the heartbeat script.
 
 /system scheduler remove [find name="eam-wifi-command-agent"]
 /system script remove [find name="eam-wifi-command-agent"]
 /system script add name="eam-wifi-command-agent" policy=ftp,read,write,test source={
   # EAM-WIFI MikroTik command agent
   # RouterOS 7.x. Keep the existing router ID and token.
-  # Replace ONLY the token placeholder below with the token already stored in
-  # /system script eam-wifi-heartbeat. Do not generate a new token.
+  # Read the existing token locally from the existing heartbeat script.
   :local routerId "591a63da-3c86-4ec7-ad1d-404f91a7f587"
-  :local token "REPLACE_WITH_EXISTING_ROUTER_TOKEN_64_HEX"
+  :local heartbeatIds [/system script find where name="eam-wifi-heartbeat"]
+  :if ([:len $heartbeatIds]=0) do={ :error "existing_heartbeat_script_not_found" }
+  :local heartbeatSource [/system script get [:pick $heartbeatIds 0] source]
+  :local tokenMarker ":local token \""
+  :local tokenStart [:find $heartbeatSource $tokenMarker]
+  :if ([:typeof $tokenStart]="nil") do={ :error "existing_token_not_found_in_heartbeat" }
+  :set tokenStart ($tokenStart + 14)
+  :local tokenEnd [:find $heartbeatSource "\"" $tokenStart]
+  :if ([:typeof $tokenEnd]="nil") do={ :error "existing_token_end_not_found" }
+  :local token [:pick $heartbeatSource $tokenStart $tokenEnd]
+  :if ([:len $token]!=64) do={ :error "existing_token_invalid_length" }
   :local payload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\"}")
   :local response [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload check-certificate=yes output=user as-value]
   :local result [:deserialize from=json value=($response->"data")]
