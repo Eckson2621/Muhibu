@@ -417,6 +417,75 @@ export default {
       return json({ ok: true, routers });
     }
 
+    if (request.method === "POST" && url.pathname === "/api/router/vouchers/import") {
+      let body;
+      try { body = await readJson(request, 65536); } catch (error) { return fail(error.message, 400); }
+      const routerId = typeof body.router_id === "string" ? body.router_id : "";
+      const token = typeof body.token === "string" ? body.token : "";
+      const records = Array.isArray(body.vouchers) ? body.vouchers : [];
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuid.test(routerId) || !/^[0-9a-f]{64}$/.test(token) || records.length < 1 || records.length > 100) return fail("invalid_legacy_import_request", 400);
+      const routerLookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,subscription_status,businesses!inner(status)&id=eq." + encodeURIComponent(routerId));
+      if (!routerLookup.ok) return fail("router_lookup_failed", 502);
+      const router = (await routerLookup.json())[0];
+      const storedTokenHash = typeof router?.router_token_hash === "string" ? (router.router_token_hash.startsWith("\\x") ? router.router_token_hash.slice(2) : router.router_token_hash).toLowerCase() : "";
+      if (!router || router.businesses?.status !== "approved" || !safeEqual(storedTokenHash, await sha256Hex(token))) return fail("invalid_router_credentials", 401);
+      if (router.subscription_status !== "active") return fail("router_subscription_inactive", 402);
+      const packageResponse = await supabaseRequest(env, "/rest/v1/voucher_packages?select=id,price_tzs,time_mode,included_seconds,validity_seconds&active=eq.true");
+      if (!packageResponse.ok) return fail("package_lookup_failed", 502);
+      const packages = await packageResponse.json();
+      const now = new Date().toISOString();
+      const rows = [];
+      const seen = new Set();
+      for (const item of records) {
+        const username = typeof item.username === "string" ? item.username.trim() : "";
+        const password = typeof item.password === "string" ? item.password : "";
+        const amount = Number(item.amount_tzs);
+        const included = Number(item.included_seconds);
+        const used = Number(item.used_seconds);
+        const activeSeconds = Number(item.active_session_uptime_seconds || 0);
+        const active = item.is_currently_active === true;
+        if (!/^EAM[A-Z0-9-]{3,24}$/i.test(username) || username.toLowerCase() === "default-trial" ||
+            password.length < 1 || password.length > 128 || !Number.isInteger(amount) ||
+            !Number.isSafeInteger(included) || included <= 0 || !Number.isSafeInteger(used) || used < 0 ||
+            !Number.isSafeInteger(activeSeconds) || activeSeconds < 0) return fail("invalid_legacy_voucher_record", 400);
+        const normalized = username.toUpperCase();
+        if (seen.has(normalized)) return fail("duplicate_legacy_username_in_batch", 400);
+        seen.add(normalized);
+        const pkg = packages.find(p => Number(p.price_tzs) === amount && Number(p.included_seconds) === included && p.time_mode === "uptime");
+        if (!pkg) return fail("legacy_voucher_package_not_found", 422);
+        const totalUsed = used + activeSeconds;
+        const status = totalUsed >= included ? "exhausted" : (active || totalUsed > 0 ? "active" : "unused");
+        rows.push({
+          business_id: router.business_id,
+          router_id: routerId,
+          package_id: pkg.id,
+          username,
+          password_hash: "\\x" + await sha256Hex(password),
+          amount_tzs: amount,
+          time_mode: pkg.time_mode,
+          included_seconds: included,
+          used_seconds: totalUsed,
+          active_session_uptime_seconds: activeSeconds,
+          validity_seconds: pkg.validity_seconds,
+          status,
+          is_currently_active: active && status !== "exhausted",
+          mac_address: typeof item.mac_address === "string" && item.mac_address.length <= 32 ? item.mac_address : null,
+          source_comment: typeof item.comment === "string" ? item.comment.slice(0, 160) : null,
+          source_snapshot_at: now,
+          updated_at: now
+        });
+      }
+      const saved = await supabaseRequest(env, "/rest/v1/legacy_vouchers?on_conflict=router_id,username_normalized&select=id,username,status,used_seconds,is_currently_active", {
+        method: "POST",
+        headers: { prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify(rows)
+      });
+      if (!saved.ok) return fail("legacy_voucher_import_failed", 502);
+      const imported = await saved.json();
+      return json({ ok: true, imported_count: imported.length, snapshot_at: now, vouchers: imported });
+    }
+
     if (request.method === "POST" && url.pathname === "/api/router/commands/ack") {
       let body;
       try { body = await readJson(request, 4096); } catch (error) { return fail(error.message, 400); }
@@ -570,8 +639,11 @@ export default {
       if (!(await ownership.json()).length) return fail("approved_router_not_found", 404);
       const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!response.ok) return fail("voucher_list_unavailable", 502);
-      const vouchers = (await response.json()).map(v => ({ ...v, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
-      return json({ ok: true, vouchers });
+      const legacyResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
+      if (!legacyResponse.ok) return fail("legacy_voucher_list_unavailable", 502);
+      const vouchers = (await response.json()).map(v => ({ ...v, voucher_type: "new", package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
+      const legacy = (await legacyResponse.json()).map(v => ({ ...v, voucher_type: "legacy", code_hint: v.username, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
+      return json({ ok: true, vouchers: [...legacy, ...vouchers].sort((a,b) => new Date(b.created_at) - new Date(a.created_at)) });
     }
 
     if (request.method === "POST" && url.pathname === "/api/businesses") {
