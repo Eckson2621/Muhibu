@@ -32,7 +32,12 @@
       }
     } else={
       :if ($commandType="voucher_disable") do={
-        /ip hotspot user disable [/ip hotspot user find where comment=$voucherId]
+        :local matches [/ip hotspot user find where comment=$voucherId]
+        :foreach userId in=$matches do={
+          :local username [/ip hotspot user get $userId name]
+          /ip hotspot active remove [/ip hotspot active find where user=$username]
+          /ip hotspot user disable $userId
+        }
       } else={
         :if ($commandType="voucher_remove") do={
           /ip hotspot user remove [/ip hotspot user find where comment=$voucherId]
