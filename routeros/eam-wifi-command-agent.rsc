@@ -29,18 +29,19 @@
   :foreach command in=($result->"commands") do={
     :local commandId ($command->"id")
     :local commandType ($command->"command_type")
-    :local payload ($command->"payload")
+    :local commandPayload ($command->"payload")
     :local ok true
-    :local err ""
+    :local errorText ""
     :onerror applyError in={
-      :local voucherId ($payload->"voucher_id")
+      :local voucherId ($commandPayload->"voucher_id")
       :if ($commandType="voucher_upsert") do={
-        :local username ($payload->"username")
-        :local password ($payload->"password")
-        :local timeMode ($payload->"time_mode")
+        :local username ($commandPayload->"username")
+        :local password ($commandPayload->"password")
+        :local timeMode ($commandPayload->"time_mode")
         :local limit "0s"
         :if ($timeMode="uptime") do={
-          :local seconds ($payload->"included_seconds")
+          :local seconds ($commandPayload->"included_seconds")
+          :if ([:typeof $seconds]="nil" || $seconds<=0) do={ :error "invalid_included_seconds" }
           :set limit ($seconds . "s")
         }
         :local existing [/ip hotspot user find where comment=$voucherId]
@@ -56,11 +57,18 @@
           :foreach userId in=$matches do={
             :local username [/ip hotspot user get $userId name]
             /ip hotspot active remove [/ip hotspot active find where user=$username]
+            /ip hotspot cookie remove [/ip hotspot cookie find where user=$username]
             /ip hotspot user disable $userId
           }
         } else={
           :if ($commandType="voucher_remove") do={
-            /ip hotspot user remove [/ip hotspot user find where comment=$voucherId]
+            :local removeMatches [/ip hotspot user find where comment=$voucherId]
+            :foreach removeId in=$removeMatches do={
+              :local removeName [/ip hotspot user get $removeId name]
+              /ip hotspot active remove [/ip hotspot active find where user=$removeName]
+              /ip hotspot cookie remove [/ip hotspot cookie find where user=$removeName]
+              /ip hotspot user remove $removeId
+            }
           } else={
             :error "unknown_command_type"
           }
@@ -68,12 +76,11 @@
       }
     } do={
       :set ok false
-      :set err $applyError
+      :set errorText "command_failed"
     }
     :local okJson "true"
-    :local errorJson ""
-    :if (!$ok) do={ :set okJson "false"; :set errorJson "command_failed" }
-    :local ackBody ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"command_id\":\"" . $commandId . "\",\"ok\":" . $okJson . ",\"error\":\"" . $errorJson . "\"}")
+    :if (!$ok) do={ :set okJson "false" }
+    :local ackBody ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"command_id\":\"" . $commandId . "\",\"ok\":" . $okJson . ",\"error\":\"" . $errorText . "\"}")
     :local ackResponse [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/commands/ack" http-method=post http-header-field="Content-Type: application/json" http-data=$ackBody check-certificate=yes output=user as-value]
     :log info ("EAM-WIFI command ".$commandId." result=".$ok)
   }
