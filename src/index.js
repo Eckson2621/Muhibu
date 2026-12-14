@@ -1,4 +1,4 @@
-const APP_HTML = String.raw\`<!doctype html>
+const APP_HTML = String.raw`<!doctype html>
 <html lang="sw">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -56,7 +56,7 @@ async function loadPackages(){try{const d=await api("/api/packages");$("packages
 async function loadBusinesses(){try{const d=await api("/api/businesses");$("businesses").innerHTML="";if(!d.businesses?.length){$("businesses").textContent="Bado hujasajili biashara.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status==="approved"?"Imeidhinishwa":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);$("businesses").append(el)}}catch(e){$("businesses").textContent="Imeshindikana kupakia biashara."}}
 $("businessForm").onsubmit=async e=>{e.preventDefault();const btn=$("businessSubmit");btn.disabled=true;try{const d=await api("/api/businesses",{method:"POST",body:JSON.stringify({name:$("businessName").value.trim(),business_type:$("businessType").value,phone:$("businessPhone").value.trim(),location:$("businessLocation").value.trim()})});notice("dashNotice","Ombi la "+d.business.name+" limetumwa. Linasubiri idhini.");$("businessForm").reset();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true)}finally{btn.disabled=false}};
 $("logout").onclick=()=>{accessToken="";$("dashboard").classList.add("hidden");$("auth").classList.remove("hidden");$("password").value="";clearNotice("authNotice");clearNotice("dashNotice")};
-</script></body></html>\`;
+</script></body></html>`;
 
 const corsHeaders = {
   "access-control-allow-origin": "*",
