@@ -161,6 +161,12 @@ const authenticatedUser = async (request, env) => {
 
 const hex = (bytes) => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 const sha256Hex = async (value) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+const legacyPasswordHash = async (password, saltBytes) => {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: saltBytes, iterations: 120000, hash: "SHA-256" }, key, 256);
+  return hex(bits);
+};
+const byteaHex = (value) => typeof value === "string" ? value.replace(/^\\x/i, "").toLowerCase() : "";
 const safeEqual = (a, b) => {
   if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
   let diff = 0;
@@ -191,7 +197,7 @@ export default {
         ok: true,
         service: "EAM-WIFI New API",
         status: "running",
-        build_id: "2026-12-14-mikrotik-command-guard-4",
+        build_id: "2026-12-14-legacy-voucher-import-5",
         timestamp: new Date().toISOString(),
       });
     }
@@ -456,12 +462,14 @@ export default {
         if (!pkg) return fail("legacy_voucher_package_not_found", 422);
         const totalUsed = used + activeSeconds;
         const status = totalUsed >= included ? "exhausted" : (active || totalUsed > 0 ? "active" : "unused");
+        const passwordSalt = crypto.getRandomValues(new Uint8Array(16));
         rows.push({
           business_id: router.business_id,
           router_id: routerId,
           package_id: pkg.id,
           username,
-          password_hash: "\\x" + await sha256Hex(password),
+          password_salt: "\\x" + hex(passwordSalt),
+          password_hash: "\\x" + await legacyPasswordHash(password, passwordSalt),
           amount_tzs: amount,
           time_mode: pkg.time_mode,
           included_seconds: included,
@@ -484,6 +492,38 @@ export default {
       if (!saved.ok) return fail("legacy_voucher_import_failed", 502);
       const imported = await saved.json();
       return json({ ok: true, imported_count: imported.length, snapshot_at: now, vouchers: imported });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/vouchers/legacy/verify") {
+      let body;
+      try { body = await readJson(request, 4096); } catch (error) { return fail(error.message, 400); }
+      const routerId = typeof body.router_id === "string" ? body.router_id : "";
+      const username = typeof body.username === "string" ? body.username.trim().toUpperCase() : "";
+      const password = typeof body.password === "string" ? body.password : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) ||
+          !/^EAM[A-Z0-9-]{3,24}$/.test(username) || password.length < 1 || password.length > 128) return fail("invalid_voucher_credentials", 400);
+      const lookup = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=username,password_salt,password_hash,amount_tzs,included_seconds,used_seconds,status,is_currently_active,package_id,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&username_normalized=eq." + encodeURIComponent(username) + "&limit=1");
+      if (!lookup.ok) return fail("legacy_voucher_lookup_failed", 502);
+      const row = (await lookup.json())[0];
+      if (!row) return json({ ok: true, valid: false }, 200);
+      const salt = byteaHex(row.password_salt);
+      const expected = byteaHex(row.password_hash);
+      if (!/^[0-9a-f]{32}$/.test(salt) || !/^[0-9a-f]{64}$/.test(expected)) return fail("legacy_voucher_record_invalid", 500);
+      const saltBytes = Uint8Array.from(salt.match(/.{2}/g).map(x => parseInt(x, 16)));
+      const actual = await legacyPasswordHash(password, saltBytes);
+      if (!safeEqual(expected, actual)) return json({ ok: true, valid: false }, 200);
+      return json({
+        ok: true,
+        valid: true,
+        username: row.username,
+        status: row.status,
+        amount_tzs: row.amount_tzs,
+        included_seconds: row.included_seconds,
+        used_seconds: row.used_seconds,
+        remaining_seconds: Math.max(0, Number(row.included_seconds || 0) - Number(row.used_seconds || 0)),
+        is_currently_active: row.is_currently_active,
+        package_name: Array.isArray(row.voucher_packages) ? row.voucher_packages[0]?.name : row.voucher_packages?.name
+      });
     }
 
     if (request.method === "POST" && url.pathname === "/api/router/commands/ack") {
