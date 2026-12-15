@@ -77,8 +77,8 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 <div id="voucherList"><p class="muted">Chagua router kuona vocha.</p></div>
 </div>
 <div class="panel" id="clientStatusPanel">
-<header class="row"><h2 class="section">Wateja Online na Historia</h2><span class="status" id="clientRefreshLabel">Husasishwa kila sekunde 30</span></header>
-<p class="muted">Orodha hii hutumia taarifa za MikroTik. Inaonyesha vocha zinazoendelea kutumika na zilizowahi kutumika; vocha ambazo hazijatumika hazitaorodheshwa hapa.</p>
+<header class="row"><h2 class="section">Wateja na Matumizi</h2><div class="actions"><span class="status" id="clientRefreshLabel">Husasishwa kila sekunde 30</span><button id="clientRefreshButton" class="secondary" type="button">Sasisha sasa</button></div></header>
+<p class="muted">Hali ya sasa hutoka MikroTik. Historia huonyesha vipindi vya matumizi vilivyopita.</p>
 <div class="field"><label for="clientStatusSearch">Tafuta vocha</label><input id="clientStatusSearch" type="search" placeholder="Andika username au mwisho wa vocha"></div>
 <div id="clientStatusSummary" class="voucher-summary" aria-live="polite"></div>
 <div id="clientStatusList"><p class="muted">Chagua router kwenye Orodha ya vocha ili kuona wateja.</p></div>
@@ -199,32 +199,64 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
    :"Taarifa za Active Hotspot zimepitwa na wakati. Hatuwezi kuthibitisha mteja kuwa ONLINE au OFFLINE mpaka sync mpya ya MikroTik ifike.";
   stale.append(message);list.append(stale);
  }
- // Historical sessions remain visible, but are explicitly not the voucher's current state.
- const past=latestClientHistory.filter(s=>!!s.disconnected_at).filter(s=>{
-  const username=String(s.username||"").toUpperCase();
-  return !q||username.includes(q);
- });
+ // Group past sessions by voucher; retain separate sessions inside each voucher card.
+ const groupedHistory=new Map();
+ for(const session of latestClientHistory){
+  if(!session.disconnected_at)continue;
+  const username=String(session.username||"Vocha").trim(),key=username.toUpperCase();
+  if(q&&!key.includes(q))continue;
+  if(!groupedHistory.has(key))groupedHistory.set(key,{username,sessions:[]});
+  const bucket=groupedHistory.get(key);
+  const fingerprint=[session.connected_at||"",session.disconnected_at||"",session.address||"",session.mac_address||"",session.login_by||""].join("|");
+  if(!bucket.sessions.some(item=>item.fingerprint===fingerprint))bucket.sessions.push({session,fingerprint});
+ }
+ const historyGroups=[...groupedHistory.values()].sort((a,b)=>new Date(b.sessions[0]?.session.connected_at||0)-new Date(a.sessions[0]?.session.connected_at||0));
  const historySection=document.createElement("section");historySection.className="voucher-group";
- const historyHead=document.createElement("h3");historyHead.textContent="Historia ya session zilizopita (si hali ya sasa) ("+past.length+")";historySection.append(historyHead);
- if(!past.length){const p=document.createElement("p");p.className="muted";p.textContent="Hakuna session za zamani zilizorekodiwa.";historySection.append(p)}
+ const sessionTotal=historyGroups.reduce((n,g)=>n+g.sessions.length,0);
+ const historyHead=document.createElement("h3");historyHead.textContent="Historia ya matumizi ("+historyGroups.length+" vocha · "+sessionTotal+" sessions)";historySection.append(historyHead);
+ if(!historyGroups.length){const p=document.createElement("p");p.className="muted";p.textContent="Hakuna historia ya matumizi iliyorekodiwa.";historySection.append(p)}
  else{
   const historyWrap=document.createElement("div");historyWrap.className="voucher-items";historyWrap.style.display="grid";
-  for(const s of past){
+  for(const group of historyGroups){
    const card=document.createElement("article");card.className="card";
    const head=document.createElement("header");head.className="row";
-   const name=document.createElement("h3");name.textContent=String(s.username||"Vocha");
-   const badge=document.createElement("span");badge.className="status";badge.textContent="SESSION ILIYOKATIKA";head.append(name,badge);
-   const times=document.createElement("p");times.className="muted";times.textContent="Aliingia: "+(s.connected_at?new Date(s.connected_at).toLocaleString():"—")+" · Alitoka: "+new Date(s.disconnected_at).toLocaleString();
-   const details=document.createElement("p");details.className="muted";details.textContent="IP: "+(s.address||"—")+" · MAC: "+(s.mac_address||"—")+" · Login: "+(s.login_by||"—");
-   card.append(head,times,details);historyWrap.append(card);
+   const name=document.createElement("h3");name.textContent=group.username;
+   const badge=document.createElement("span");badge.className="status";badge.textContent=group.sessions.length+" sessions";head.append(name,badge);
+   const sessionList=document.createElement("div");sessionList.className="voucher-items";sessionList.style.display="grid";
+   group.sessions.sort((a,b)=>new Date(b.session.connected_at||0)-new Date(a.session.connected_at||0));
+   for(const item of group.sessions){
+    const session=item.session,entry=document.createElement("div");entry.className="card";
+    const state=document.createElement("span");state.className="status";state.textContent="IMEKAMILIKA";
+    const times=document.createElement("p");times.className="muted";times.textContent="Kuingia: "+(session.connected_at?new Date(session.connected_at).toLocaleString():"—")+" · Kutoka: "+(session.disconnected_at?new Date(session.disconnected_at).toLocaleString():"—");
+    const details=document.createElement("p");details.className="muted";details.textContent="IP: "+(session.address||"—")+" · MAC: "+(session.mac_address||"—")+" · Njia ya kuingia: "+(session.login_by||"—");
+    entry.append(state,times,details);sessionList.append(entry);
+   }
+   card.append(head,sessionList);historyWrap.append(card);
   }
   historySection.append(historyWrap);
  }
  list.append(historySection);
 }
 function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return h>0?h+" saa "+m+" dk":m+" dk";}
-async function loadVouchers(){const routerId=$("voucherFilter").value;if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kwenye Orodha ya vocha ili kuona wateja.";return}try{if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));renderVoucherGroups(d.vouchers||[]);renderClientStatus(d.vouchers||[],d.active_sessions||[],d.client_history||[],d.active_sync||{state:"stale"})}catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";$("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja."}}
+let voucherLoadInProgress=false;
+async function loadVouchers(){
+ const routerId=$("voucherFilter").value;
+ if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kuona wateja.";return}
+ if(voucherLoadInProgress)return;
+ voucherLoadInProgress=true;
+ const refreshButton=$("clientRefreshButton"),refreshLabel=$("clientRefreshLabel");
+ if(refreshButton){refreshButton.disabled=true;refreshButton.textContent="Inasasisha…"}
+ try{
+  if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}
+  const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));
+  renderVoucherGroups(d.vouchers||[]);
+  renderClientStatus(d.vouchers||[],d.active_sessions||[],d.client_history||[],d.active_sync||{state:"stale"});
+  if(refreshLabel)refreshLabel.textContent="Imesasishwa: "+new Date().toLocaleTimeString();
+ }catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";$("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja.";if(refreshLabel)refreshLabel.textContent="Usasishaji umeshindwa"}
+ finally{voucherLoadInProgress=false;if(refreshButton){refreshButton.disabled=false;refreshButton.textContent="Sasisha sasa"}}
+}
 $("clientStatusSearch").addEventListener("input",()=>renderClientStatus(latestClientVouchers,latestClientSessions,latestClientHistory,latestClientSync));
+$("clientRefreshButton").addEventListener("click",loadVouchers);
 $("voucherFilter").onchange=loadVouchers;
 $("voucherForm").onsubmit=async e=>{e.preventDefault();const btn=$("voucherGenerate");btn.disabled=true;$("newVoucherCodes").classList.add("hidden");try{const d=await api("/api/vouchers",{method:"POST",body:JSON.stringify({router_id:$("voucherRouter").value,package_id:$("voucherPackage").value,quantity:Number($("voucherQuantity").value)})});$("voucherCodes").value=d.vouchers.map(v=>v.code).join("\n");$("newVoucherCodes").classList.remove("hidden");notice("voucherNotice",d.vouchers.length+" vocha zimetengenezwa. "+(d.router_sync_status==="queued"?"Zinasubiri MikroTik izipokee; usimkabidhi mteja kabla hazijaonekana kwenye Hotspot Users.":"Zimehifadhiwa lakini hazijathibitishwa kufika MikroTik. Usimkabidhi mteja bado.")+" Hifadhi namba hizi sasa; hazitaonyeshwa tena.");$("voucherFilter").value=$("voucherRouter").value;await loadVouchers()}catch(err){notice("voucherNotice",err.message,true)}finally{btn.disabled=false}};
 $("copyVouchers").onclick=async()=>{try{await navigator.clipboard.writeText($("voucherCodes").value);notice("voucherNotice","Orodha ya vocha imenakiliwa.")}catch(e){notice("voucherNotice","Nakili maandishi yaliyo kwenye kisanduku kwa mkono.",true)}};
