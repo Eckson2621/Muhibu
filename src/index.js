@@ -184,6 +184,28 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[]){
  };
  makeSection("Wateja waliopo Online",online,true);
  makeSection("Wateja walio Offline",offline,false);
+ // Historical sessions remain visible, but are explicitly not the voucher's current state.
+ const past=latestClientHistory.filter(s=>!!s.disconnected_at).filter(s=>{
+  const username=String(s.username||"").toUpperCase();
+  return !q||username.includes(q);
+ });
+ const historySection=document.createElement("section");historySection.className="voucher-group";
+ const historyHead=document.createElement("h3");historyHead.textContent="Historia ya session zilizopita (si hali ya sasa) ("+past.length+")";historySection.append(historyHead);
+ if(!past.length){const p=document.createElement("p");p.className="muted";p.textContent="Hakuna session za zamani zilizorekodiwa.";historySection.append(p)}
+ else{
+  const historyWrap=document.createElement("div");historyWrap.className="voucher-items";historyWrap.style.display="grid";
+  for(const s of past){
+   const card=document.createElement("article");card.className="card";
+   const head=document.createElement("header");head.className="row";
+   const name=document.createElement("h3");name.textContent=String(s.username||"Vocha");
+   const badge=document.createElement("span");badge.className="status";badge.textContent="SESSION ILIYOKATIKA";head.append(name,badge);
+   const times=document.createElement("p");times.className="muted";times.textContent="Aliingia: "+(s.connected_at?new Date(s.connected_at).toLocaleString():"—")+" · Alitoka: "+new Date(s.disconnected_at).toLocaleString();
+   const details=document.createElement("p");details.className="muted";details.textContent="IP: "+(s.address||"—")+" · MAC: "+(s.mac_address||"—")+" · Login: "+(s.login_by||"—");
+   card.append(head,times,details);historyWrap.append(card);
+  }
+  historySection.append(historyWrap);
+ }
+ list.append(historySection);
 }
 function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return h>0?h+" saa "+m+" dk":m+" dk";}
 async function loadVouchers(){const routerId=$("voucherFilter").value;if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kwenye Orodha ya vocha ili kuona wateja.";return}try{if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));renderVoucherGroups(d.vouchers||[]);renderClientStatus(d.vouchers||[],d.active_sessions||[],d.client_history||[])}catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";$("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja."}}
