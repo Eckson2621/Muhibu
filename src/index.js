@@ -841,8 +841,26 @@ export default {
         const password = typeof item.password === "string" ? item.password : "";
         const amount = Number(item.amount_tzs);
         const included = Number(item.included_seconds);
-        const used = Number(item.used_seconds);
-        const activeSeconds = Number(item.active_session_uptime_seconds || 0);
+        const parseRouterDuration = value => {
+          if (typeof value === "number" && Number.isFinite(value) && value >= 0) return Math.floor(value);
+          if (typeof value !== "string" || value.length > 64) return null;
+          const raw = value.trim().toLowerCase();
+          if (/^\\d+:\\d{2}:\\d{2}$/.test(raw)) {
+            const parts = raw.split(":").map(Number);
+            return parts[0] * 3600 + parts[1] * 60 + parts[2];
+          }
+          let total = 0, matched = "";
+          const re = /(\\d+(?:\\.\\d+)?)(w|d|h|m|s)/g;
+          let part;
+          while ((part = re.exec(raw)) !== null) {
+            matched += part[0];
+            const n = Number(part[1]);
+            total += n * (part[2] === "w" ? 604800 : part[2] === "d" ? 86400 : part[2] === "h" ? 3600 : part[2] === "m" ? 60 : 1);
+          }
+          return matched === raw && Number.isSafeInteger(Math.floor(total)) && total >= 0 ? Math.floor(total) : null;
+        };
+        const used = parseRouterDuration(item.used_seconds);
+        const activeSeconds = parseRouterDuration(item.active_session_uptime_seconds || 0);
         const active = item.is_currently_active === true;
         if (!/^EAM[A-Z0-9-]{3,24}$/i.test(username) || username.toLowerCase() === "default-trial" ||
             password.length < 1 || password.length > 128 || !Number.isInteger(amount) ||
