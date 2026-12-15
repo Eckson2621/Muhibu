@@ -76,6 +76,13 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 <div id="voucherSummary" class="voucher-summary" aria-live="polite"></div>
 <div id="voucherList"><p class="muted">Chagua router kuona vocha.</p></div>
 </div>
+<div class="panel" id="clientStatusPanel">
+<header class="row"><h2 class="section">Wateja Online na Historia</h2><span class="status" id="clientRefreshLabel">Husasishwa kila sekunde 30</span></header>
+<p class="muted">Orodha hii hutumia taarifa za MikroTik. Inaonyesha vocha zinazoendelea kutumika na zilizowahi kutumika; vocha ambazo hazijatumika hazitaorodheshwa hapa.</p>
+<div class="field"><label for="clientStatusSearch">Tafuta vocha</label><input id="clientStatusSearch" type="search" placeholder="Andika username au mwisho wa vocha"></div>
+<div id="clientStatusSummary" class="voucher-summary" aria-live="polite"></div>
+<div id="clientStatusList"><p class="muted">Chagua router kwenye Orodha ya vocha ili kuona wateja.</p></div>
+</div>
 <div class="panel"><h2 class="section">Biashara zangu</h2><div id="businesses" class="grid"><p class="muted">Inapakia taarifa…</p></div></div>
 <div id="adminPanel" class="panel hidden"><h2 class="section">Usimamizi wa Super Admin</h2><p class="muted">Pitia maombi ya biashara na uidhinishe au ukatae.</p><div id="adminBusinesses" class="grid"><p class="muted">Inapakia maombi…</p></div><h2 class="section" style="margin-top:22px">Routers zote</h2><div id="adminRouters" class="grid"><p class="muted">Inapakia routers…</p></div></div>
 </section>
@@ -121,7 +128,46 @@ function renderVoucherGroups(vouchers){
  }
  list.append(groupsWrap)
 }
-async function loadVouchers(){const routerId=$("voucherFilter").value;if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";return}try{if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));renderVoucherGroups(d.vouchers||[])}catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha."}}
+let latestClientVouchers=[];
+function renderClientStatus(vouchers){
+ latestClientVouchers=Array.isArray(vouchers)?vouchers:[];
+ const summary=$("clientStatusSummary"),list=$("clientStatusList"),q=($("clientStatusSearch").value||"").trim().toUpperCase();
+ summary.innerHTML="";list.innerHTML="";
+ const synced=latestClientVouchers.filter(v=>v.voucher_type!=="legacy"&&v.time_mode==="uptime"&&v.last_router_sync_at);
+ const online=synced.filter(v=>v.is_currently_active&&Number(v.used_seconds||0)<Number(v.included_seconds||0));
+ const offline=synced.filter(v=>!v.is_currently_active&&Number(v.used_seconds||0)>0);
+ for(const [value,label] of [[online.length,"Wapo Online"],[offline.length,"Waliotoka"],[online.length+offline.length,"Jumla ya waliotumia"]]){
+  const box=document.createElement("div");box.className="voucher-stat";const n=document.createElement("strong");n.textContent=value;const t=document.createElement("span");t.textContent=label;box.append(n,t);summary.append(box);
+ }
+ const makeSection=(title,items,isOnline)=>{
+  const section=document.createElement("section");section.className="voucher-group";
+  const h=document.createElement("h3");h.textContent=title+" ("+items.length+")";section.append(h);
+  if(!items.length){const p=document.createElement("p");p.className="muted";p.textContent=isOnline?"Hakuna mteja aliye online kwa sasa.":"Hakuna mteja aliyewahi kutumia vocha kwenye router hii.";section.append(p);list.append(section);return}
+  const wrap=document.createElement("div");wrap.className="voucher-items";wrap.style.display="grid";
+  for(const v of items){
+   const username=String(v.router_username||"EAM-••••"+(v.code_hint||"----"));
+   if(q&&!username.toUpperCase().includes(q)&&!String(v.code_hint||"").toUpperCase().includes(q))continue;
+   const card=document.createElement("article");card.className="card";
+   const head=document.createElement("header");head.className="row";
+   const name=document.createElement("h3");name.textContent=username;
+   const badge=document.createElement("span");badge.className="status";badge.textContent=isOnline?"ONLINE":"OFFLINE";head.append(name,badge);
+   const included=Number(v.included_seconds||0),used=Math.min(included,Number(v.used_seconds||0)),remaining=Math.max(0,included-used);
+   const details=document.createElement("p");details.className="muted";
+   details.textContent="Kifurushi: TSh "+Number(v.amount_tzs||0).toLocaleString("en-US")+" · Imetumika: "+formatDuration(used)+" · Imebaki: "+formatDuration(remaining);
+   const sync=document.createElement("p");sync.className="muted";sync.textContent=(isOnline?"Hali: inaendelea kutumia":"Hali: hayupo kwenye Active Hotspot")+" · Usawazishaji wa mwisho: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
+   const bar=document.createElement("div");bar.style.cssText="height:7px;background:#29495a;border-radius:20px;overflow:hidden;margin-top:10px";
+   const fill=document.createElement("div");fill.style.cssText="height:7px;background:"+(isOnline?"#16b8a8":"#d5a84a")+";width:"+(included?Math.min(100,used/included*100):0)+"%";bar.append(fill);
+   card.append(head,details,sync,bar);wrap.append(card);
+  }
+  if(!wrap.children.length){const p=document.createElement("p");p.className="muted";p.textContent="Hakuna matokeo yanayolingana na utafutaji.";section.append(p)}else section.append(wrap);
+  list.append(section);
+ };
+ makeSection("Wateja waliopo Online",online,true);
+ makeSection("Wateja waliotoka Online",offline,false);
+}
+function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return h>0?h+" saa "+m+" dk":m+" dk";}
+async function loadVouchers(){const routerId=$("voucherFilter").value;if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kwenye Orodha ya vocha ili kuona wateja.";return}try{if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));renderVoucherGroups(d.vouchers||[]);renderClientStatus(d.vouchers||[])}catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";$("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja."}}
+$("clientStatusSearch").addEventListener("input",()=>renderClientStatus(latestClientVouchers));
 $("voucherFilter").onchange=loadVouchers;
 $("voucherForm").onsubmit=async e=>{e.preventDefault();const btn=$("voucherGenerate");btn.disabled=true;$("newVoucherCodes").classList.add("hidden");try{const d=await api("/api/vouchers",{method:"POST",body:JSON.stringify({router_id:$("voucherRouter").value,package_id:$("voucherPackage").value,quantity:Number($("voucherQuantity").value)})});$("voucherCodes").value=d.vouchers.map(v=>v.code).join("\n");$("newVoucherCodes").classList.remove("hidden");notice("voucherNotice",d.vouchers.length+" vocha zimetengenezwa. "+(d.router_sync_status==="queued"?"Zinasubiri MikroTik izipokee; usimkabidhi mteja kabla hazijaonekana kwenye Hotspot Users.":"Zimehifadhiwa lakini hazijathibitishwa kufika MikroTik. Usimkabidhi mteja bado.")+" Hifadhi namba hizi sasa; hazitaonyeshwa tena.");$("voucherFilter").value=$("voucherRouter").value;await loadVouchers()}catch(err){notice("voucherNotice",err.message,true)}finally{btn.disabled=false}};
 $("copyVouchers").onclick=async()=>{try{await navigator.clipboard.writeText($("voucherCodes").value);notice("voucherNotice","Orodha ya vocha imenakiliwa.")}catch(e){notice("voucherNotice","Nakili maandishi yaliyo kwenye kisanduku kwa mkono.",true)}};
@@ -962,7 +1008,7 @@ export default {
       const ownership = await supabaseRequest(env, "/rest/v1/routers?select=id,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
       if (!ownership.ok) return fail("router_ownership_check_failed", 502);
       if (!(await ownership.json()).length) return fail("approved_router_not_found", 404);
-      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,used_seconds,active_session_uptime_seconds,is_currently_active,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
+      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!response.ok) return fail("voucher_list_unavailable", 502);
       const legacyResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!legacyResponse.ok) return fail("legacy_voucher_list_unavailable", 502);
