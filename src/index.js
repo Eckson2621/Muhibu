@@ -240,7 +240,7 @@ export default {
         ok: true,
         service: "EAM-WIFI New API",
         status: "running",
-        build_id: "2026-12-15-router-command-sync-validator-2",
+        build_id: "2026-12-15-json-payload-escape-fix-1",
         timestamp: new Date().toISOString(),
       });
     }
