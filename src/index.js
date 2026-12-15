@@ -137,7 +137,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[]){
  summary.innerHTML="";list.innerHTML="";
  const sessions=latestClientSessions;
  const activeByUsername=new Map(sessions.map(s=>[String(s.username||"").toUpperCase(),s]));
- const synced=latestClientVouchers.filter(v=>v.time_mode==="uptime"&&v.last_router_sync_at);
+ const synced=latestClientVouchers.filter(v=>v.time_mode==="uptime"&&(v.last_router_sync_at||v.source_snapshot_at));
  const online=sessions.map(session=>{
   const v=latestClientVouchers.find(x=>String(x.router_username||x.username||"").toUpperCase()===String(session.username||"").toUpperCase())||{};
   return {...v,router_username:session.username,is_currently_active:true,active_session:session};
@@ -841,8 +841,26 @@ export default {
         const password = typeof item.password === "string" ? item.password : "";
         const amount = Number(item.amount_tzs);
         const included = Number(item.included_seconds);
-        const used = Number(item.used_seconds);
-        const activeSeconds = Number(item.active_session_uptime_seconds || 0);
+        const parseRouterDuration = value => {
+          if (typeof value === "number" && Number.isFinite(value) && value >= 0) return Math.floor(value);
+          if (typeof value !== "string" || value.length > 64) return null;
+          const raw = value.trim().toLowerCase();
+          if (/^\d+:\d{2}:\d{2}$/.test(raw)) {
+            const parts = raw.split(":").map(Number);
+            return parts[0] * 3600 + parts[1] * 60 + parts[2];
+          }
+          let total = 0, matched = "";
+          const re = /(\d+(?:\.\d+)?)(w|d|h|m|s)/g;
+          let part;
+          while ((part = re.exec(raw)) !== null) {
+            matched += part[0];
+            const n = Number(part[1]);
+            total += n * (part[2] === "w" ? 604800 : part[2] === "d" ? 86400 : part[2] === "h" ? 3600 : part[2] === "m" ? 60 : 1);
+          }
+          return matched === raw && Number.isSafeInteger(Math.floor(total)) && total >= 0 ? Math.floor(total) : null;
+        };
+        const used = parseRouterDuration(item.used_seconds);
+        const activeSeconds = parseRouterDuration(item.active_session_uptime_seconds || 0);
         const active = item.is_currently_active === true;
         if (!/^EAM[A-Z0-9-]{3,24}$/i.test(username) || username.toLowerCase() === "default-trial" ||
             password.length < 1 || password.length > 128 || !Number.isInteger(amount) ||
@@ -853,8 +871,14 @@ export default {
         seen.add(normalized);
         const pkg = packages.find(p => Number(p.price_tzs) === amount && Number(p.included_seconds) === included && p.time_mode === "uptime");
         if (!pkg) return fail("legacy_voucher_package_not_found", 422);
-        const totalUsed = used + activeSeconds;
-        const status = totalUsed >= included ? "exhausted" : (active || totalUsed > 0 ? "active" : "unused");
+        const existingResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=used_seconds,status,password_salt,password_hash&router_id=eq." + encodeURIComponent(routerId) + "&username_normalized=eq." + encodeURIComponent(normalized) + "&limit=1");
+        if (!existingResponse.ok) return fail("legacy_voucher_existing_lookup_failed", 502);
+        const existing = (await existingResponse.json())[0] || null;
+        // RouterOS uptime is cumulative. Never allow a later snapshot to reduce stored usage
+        // or revive a voucher that MUHIBU has already marked terminal.
+        const totalUsed = Math.min(included, Math.max(Number(existing?.used_seconds || 0), used + activeSeconds));
+        const terminal = ["revoked", "expired", "exhausted"].includes(existing?.status);
+        const status = terminal ? existing.status : (totalUsed >= included ? "exhausted" : (active || totalUsed > 0 ? "active" : "unused"));
         const passwordSalt = crypto.getRandomValues(new Uint8Array(16));
         rows.push({
           business_id: router.business_id,
@@ -867,10 +891,10 @@ export default {
           time_mode: pkg.time_mode,
           included_seconds: included,
           used_seconds: totalUsed,
-          active_session_uptime_seconds: activeSeconds,
+          active_session_uptime_seconds: active && status !== "exhausted" ? activeSeconds : 0,
           validity_seconds: pkg.validity_seconds,
           status,
-          is_currently_active: active && status !== "exhausted",
+          is_currently_active: active && status !== "exhausted" && !terminal,
           mac_address: typeof item.mac_address === "string" && item.mac_address.length <= 32 ? item.mac_address : null,
           source_comment: typeof item.comment === "string" ? item.comment.slice(0, 160) : null,
           source_snapshot_at: now,
@@ -1094,7 +1118,7 @@ export default {
         const commandStatus = syncByVoucher.get(v.id);
         return { ...v, voucher_type: "new", router_sync_status: commandStatus === "acknowledged" ? "synced" : (commandStatus || "not_queued"), package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name };
       });
-      const legacy = (await legacyResponse.json()).map(v => ({ ...v, voucher_type: "legacy", router_sync_status: "synced", code_hint: v.username, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
+      const legacy = (await legacyResponse.json()).map(v => ({ ...v, voucher_type: "legacy", router_username: v.username, router_sync_status: "synced", code_hint: v.username, last_router_sync_at: v.source_snapshot_at, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
       const activeSessions = await activeResponse.json();
       const clientHistory = await historyResponse.json();
       const activeByUsername = new Map(activeSessions.map(s => [String(s.username).toUpperCase(), s]));
