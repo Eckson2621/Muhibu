@@ -192,7 +192,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   makeSection("Wateja walio Offline",offline,false);
  }else{
   const stale=document.createElement("section");stale.className="voucher-group";
-  const title=document.createElement("h3");title.textContent="HALI YA SASA HAijathibitishwa".toUpperCase();stale.append(title);
+  const title=document.createElement("h3");title.textContent="HALI YA SASA HAijathibitishwa";stale.append(title);
   const message=document.createElement("p");message.className="muted";
   message.textContent=activeSync?.state==="waiting"
    ?"MUHIBU bado haijapokea usawazishaji wa Active Hotspot kutoka MikroTik. Hatuwezi kuthibitisha mteja kuwa ONLINE au OFFLINE."
