@@ -697,13 +697,17 @@ export default {
           server: clean(item.server), last_seen_at: now
         });
       }
-      const removed = await supabaseRequest(env, "/rest/v1/router_active_sessions?router_id=eq." + encodeURIComponent(routerId), { method: "DELETE", headers: { prefer: "return=minimal" } });
-      if (!removed.ok) return fail("active_sessions_clear_failed", 502);
       if (rows.length) {
         const saved = await supabaseRequest(env, "/rest/v1/router_active_sessions?on_conflict=router_id,username&select=username", {
           method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows)
         });
         if (!saved.ok) return fail("active_sessions_save_failed", 502);
+        const keep = Array.from(seen).map(name => '"' + name + '"').join(",");
+        const removed = await supabaseRequest(env, "/rest/v1/router_active_sessions?router_id=eq." + encodeURIComponent(routerId) + "&username=not.in.(" + encodeURIComponent(keep) + ")", { method: "DELETE", headers: { prefer: "return=minimal" } });
+        if (!removed.ok) return fail("active_sessions_cleanup_failed", 502);
+      } else {
+        const removed = await supabaseRequest(env, "/rest/v1/router_active_sessions?router_id=eq." + encodeURIComponent(routerId), { method: "DELETE", headers: { prefer: "return=minimal" } });
+        if (!removed.ok) return fail("active_sessions_clear_failed", 502);
       }
       return json({ ok: true, router_id: routerId, active_count: rows.length, synced_at: now });
     }
