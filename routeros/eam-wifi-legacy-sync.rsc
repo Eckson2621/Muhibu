@@ -33,7 +33,7 @@
     :if (($quota="2h") || ($quota="2:00:00") || ($quota="02:00:00")) do={ :set amount 200; :set included 7200 }
     :if (($quota="3h") || ($quota="3:00:00") || ($quota="03:00:00")) do={ :set amount 300; :set included 10800 }
     :if (($quota="6h") || ($quota="6:00:00") || ($quota="06:00:00")) do={ :set amount 500; :set included 21600 }
-    :if (($quota="10h") || ($quota="10:00:00") || ($quota="010:00:00") || ($quota="10:00:00")) do={ :set amount 800; :set included 36000 }
+    :if (($quota="10h") || ($quota="10:00:00")) do={ :set amount 800; :set included 36000 }
     :if (($quota="1d") || ($quota="24h") || ($quota="1d 00:00:00") || ($quota="1d00:00:00")) do={ :set amount 1000; :set included 86400 }
     :if (($password!="") && ($included>0)) do={
       :local activeIds [/ip hotspot active find where user=$username]
