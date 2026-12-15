@@ -232,6 +232,54 @@ const randomToken = () => {
 const requireBackend = (env) =>
   Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
 
+const PWA_MANIFEST = {
+  name: "MUHIBU – EAM-WIFI",
+  short_name: "MUHIBU",
+  description: "Usimamizi wa Hotspot na Vocha wa EAM-WIFI",
+  id: "/",
+  start_url: "/",
+  scope: "/",
+  display: "standalone",
+  display_override: ["standalone", "minimal-ui"],
+  orientation: "portrait",
+  background_color: "#071b2b",
+  theme_color: "#071b2b",
+  lang: "sw",
+  categories: ["business", "utilities"],
+  icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }]
+};
+
+const PWA_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#071b2b"/>
+<circle cx="256" cy="226" r="142" fill="#123d55"/>
+<path d="M118 210c77-73 199-73 276 0M164 258c51-48 133-48 184 0M211 306c25-23 65-23 90 0" fill="none" stroke="#16c5b3" stroke-width="30" stroke-linecap="round"/>
+<circle cx="256" cy="357" r="22" fill="#16c5b3"/>
+<text x="256" y="458" text-anchor="middle" font-family="Arial,sans-serif" font-size="58" font-weight="800" fill="#edf6ff">M</text>
+</svg>`;
+
+const PWA_SERVICE_WORKER = `const CACHE_NAME = "muhibu-pwa-v1";
+const APP_SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
+  self.skipWaiting();
+});
+self.addEventListener("activate", event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))));
+  self.clients.claim();
+});
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put("/", response.clone()));
+      return response;
+    }).catch(() => caches.match("/")));
+  }
+});
+`;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
