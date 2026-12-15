@@ -853,8 +853,14 @@ export default {
         seen.add(normalized);
         const pkg = packages.find(p => Number(p.price_tzs) === amount && Number(p.included_seconds) === included && p.time_mode === "uptime");
         if (!pkg) return fail("legacy_voucher_package_not_found", 422);
-        const totalUsed = used + activeSeconds;
-        const status = totalUsed >= included ? "exhausted" : (active || totalUsed > 0 ? "active" : "unused");
+        const existingResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=used_seconds,status,password_salt,password_hash&router_id=eq." + encodeURIComponent(routerId) + "&username_normalized=eq." + encodeURIComponent(normalized) + "&limit=1");
+        if (!existingResponse.ok) return fail("legacy_voucher_existing_lookup_failed", 502);
+        const existing = (await existingResponse.json())[0] || null;
+        // RouterOS uptime is cumulative. Never allow a later snapshot to reduce stored usage
+        // or revive a voucher that MUHIBU has already marked terminal.
+        const totalUsed = Math.min(included, Math.max(Number(existing?.used_seconds || 0), used + activeSeconds));
+        const terminal = ["revoked", "expired", "exhausted"].includes(existing?.status);
+        const status = terminal ? existing.status : (totalUsed >= included ? "exhausted" : (active || totalUsed > 0 ? "active" : "unused"));
         const passwordSalt = crypto.getRandomValues(new Uint8Array(16));
         rows.push({
           business_id: router.business_id,
@@ -867,10 +873,10 @@ export default {
           time_mode: pkg.time_mode,
           included_seconds: included,
           used_seconds: totalUsed,
-          active_session_uptime_seconds: activeSeconds,
+          active_session_uptime_seconds: active && status !== "exhausted" ? activeSeconds : 0,
           validity_seconds: pkg.validity_seconds,
           status,
-          is_currently_active: active && status !== "exhausted",
+          is_currently_active: active && status !== "exhausted" && !terminal,
           mac_address: typeof item.mac_address === "string" && item.mac_address.length <= 32 ? item.mac_address : null,
           source_comment: typeof item.comment === "string" ? item.comment.slice(0, 160) : null,
           source_snapshot_at: now,
