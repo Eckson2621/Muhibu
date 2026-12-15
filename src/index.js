@@ -129,13 +129,18 @@ function renderVoucherGroups(vouchers){
  list.append(groupsWrap)
 }
 let latestClientVouchers=[];
-function renderClientStatus(vouchers){
+function renderClientStatus(vouchers,activeSessions=[]){
  latestClientVouchers=Array.isArray(vouchers)?vouchers:[];
  const summary=$("clientStatusSummary"),list=$("clientStatusList"),q=($("clientStatusSearch").value||"").trim().toUpperCase();
  summary.innerHTML="";list.innerHTML="";
- const synced=latestClientVouchers.filter(v=>v.voucher_type!=="legacy"&&v.time_mode==="uptime"&&v.last_router_sync_at);
- const online=synced.filter(v=>v.is_currently_active&&Number(v.used_seconds||0)<Number(v.included_seconds||0));
- const offline=synced.filter(v=>!v.is_currently_active&&Number(v.used_seconds||0)>0);
+ const sessions=Array.isArray(activeSessions)?activeSessions:[];
+ const activeByUsername=new Map(sessions.map(s=>[String(s.username||"").toUpperCase(),s]));
+ const synced=latestClientVouchers.filter(v=>v.time_mode==="uptime"&&v.last_router_sync_at);
+ const online=sessions.map(session=>{
+  const v=latestClientVouchers.find(x=>String(x.router_username||x.username||"").toUpperCase()===String(session.username||"").toUpperCase())||{};
+  return {...v,router_username:session.username,is_currently_active:true,active_session:session};
+ });
+ const offline=synced.filter(v=>!activeByUsername.has(String(v.router_username||v.username||"").toUpperCase())&&Number(v.used_seconds||0)>0);
  for(const [value,label] of [[online.length,"Wapo Online"],[offline.length,"Waliotoka"],[online.length+offline.length,"Jumla ya waliotumia"]]){
   const box=document.createElement("div");box.className="voucher-stat";const n=document.createElement("strong");n.textContent=value;const t=document.createElement("span");t.textContent=label;box.append(n,t);summary.append(box);
  }
@@ -153,8 +158,10 @@ function renderClientStatus(vouchers){
    const badge=document.createElement("span");badge.className="status";badge.textContent=isOnline?"ONLINE":"OFFLINE";head.append(name,badge);
    const included=Number(v.included_seconds||0),used=Math.min(included,Number(v.used_seconds||0)),remaining=Math.max(0,included-used);
    const details=document.createElement("p");details.className="muted";
-   details.textContent="Kifurushi: TSh "+Number(v.amount_tzs||0).toLocaleString("en-US")+" · Imetumika: "+formatDuration(used)+" · Imebaki: "+formatDuration(remaining);
-   const sync=document.createElement("p");sync.className="muted";sync.textContent=(isOnline?"Hali: inaendelea kutumia":"Hali: hayupo kwenye Active Hotspot")+" · Usawazishaji wa mwisho: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
+   const session=v.active_session||null;
+   details.textContent=(v.amount_tzs?"Kifurushi: TSh "+Number(v.amount_tzs).toLocaleString("en-US")+" · ":"")+(v.included_seconds?"Imetumika: "+formatDuration(used)+" · Imebaki: "+formatDuration(remaining):"Session: "+(session?.uptime||""));
+   const sync=document.createElement("p");sync.className="muted";
+   sync.textContent=isOnline?"IP: "+(session?.address||"—")+" · MAC: "+(session?.mac_address||"—")+" · Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):"Hali: hayupo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
    const bar=document.createElement("div");bar.style.cssText="height:7px;background:#29495a;border-radius:20px;overflow:hidden;margin-top:10px";
    const fill=document.createElement("div");fill.style.cssText="height:7px;background:"+(isOnline?"#16b8a8":"#d5a84a")+";width:"+(included?Math.min(100,used/included*100):0)+"%";bar.append(fill);
    card.append(head,details,sync,bar);wrap.append(card);
@@ -166,7 +173,7 @@ function renderClientStatus(vouchers){
  makeSection("Wateja waliotoka Online",offline,false);
 }
 function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return h>0?h+" saa "+m+" dk":m+" dk";}
-async function loadVouchers(){const routerId=$("voucherFilter").value;if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kwenye Orodha ya vocha ili kuona wateja.";return}try{if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));renderVoucherGroups(d.vouchers||[]);renderClientStatus(d.vouchers||[])}catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";$("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja."}}
+async function loadVouchers(){const routerId=$("voucherFilter").value;if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kwenye Orodha ya vocha ili kuona wateja.";return}try{if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));renderVoucherGroups(d.vouchers||[]);renderClientStatus(d.vouchers||[],d.active_sessions||[])}catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";$("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja."}}
 $("clientStatusSearch").addEventListener("input",()=>renderClientStatus(latestClientVouchers));
 $("voucherFilter").onchange=loadVouchers;
 $("voucherForm").onsubmit=async e=>{e.preventDefault();const btn=$("voucherGenerate");btn.disabled=true;$("newVoucherCodes").classList.add("hidden");try{const d=await api("/api/vouchers",{method:"POST",body:JSON.stringify({router_id:$("voucherRouter").value,package_id:$("voucherPackage").value,quantity:Number($("voucherQuantity").value)})});$("voucherCodes").value=d.vouchers.map(v=>v.code).join("\n");$("newVoucherCodes").classList.remove("hidden");notice("voucherNotice",d.vouchers.length+" vocha zimetengenezwa. "+(d.router_sync_status==="queued"?"Zinasubiri MikroTik izipokee; usimkabidhi mteja kabla hazijaonekana kwenye Hotspot Users.":"Zimehifadhiwa lakini hazijathibitishwa kufika MikroTik. Usimkabidhi mteja bado.")+" Hifadhi namba hizi sasa; hazitaonyeshwa tena.");$("voucherFilter").value=$("voucherRouter").value;await loadVouchers()}catch(err){notice("voucherNotice",err.message,true)}finally{btn.disabled=false}};
@@ -663,6 +670,44 @@ export default {
       return json({ ok: true, routers });
     }
 
+    if (request.method === "POST" && url.pathname === "/api/router/active-sessions") {
+      let body;
+      try { body = await readJson(request, 32768); } catch (error) { return fail(error.message, 400); }
+      const routerId = typeof body.router_id === "string" ? body.router_id : "";
+      const token = typeof body.token === "string" ? body.token : "";
+      const records = Array.isArray(body.sessions) ? body.sessions : null;
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuid.test(routerId) || !/^[0-9a-f]{64}$/.test(token) || !records || records.length > 100) return fail("invalid_active_sessions_request", 400);
+      const routerLookup = await supabaseRequest(env, "/rest/v1/routers?select=id,router_token_hash,subscription_status,businesses!inner(status)&id=eq." + encodeURIComponent(routerId));
+      if (!routerLookup.ok) return fail("router_lookup_failed", 502);
+      const router = (await routerLookup.json())[0];
+      const stored = typeof router?.router_token_hash === "string" ? (router.router_token_hash.startsWith("\\x") ? router.router_token_hash.slice(2) : router.router_token_hash).toLowerCase() : "";
+      if (!router || router.businesses?.status !== "approved" || !["active","trial"].includes(router.subscription_status) || !safeEqual(stored, await sha256Hex(token))) return fail("invalid_router_credentials", 401);
+      const now = new Date().toISOString();
+      const seen = new Set();
+      const rows = [];
+      for (const item of records) {
+        const username = typeof item.username === "string" ? item.username.trim().slice(0, 64) : "";
+        if (!/^[A-Za-z0-9_.@-]{1,64}$/.test(username) || seen.has(username.toUpperCase())) return fail("invalid_or_duplicate_active_username", 400);
+        seen.add(username.toUpperCase());
+        const clean = value => typeof value === "string" && value.length <= 64 ? value : null;
+        rows.push({
+          router_id: routerId, username, address: clean(item.address), mac_address: clean(item.mac_address),
+          login_by: clean(item.login_by), uptime: clean(item.uptime), session_time_left: clean(item.session_time_left),
+          server: clean(item.server), last_seen_at: now
+        });
+      }
+      const removed = await supabaseRequest(env, "/rest/v1/router_active_sessions?router_id=eq." + encodeURIComponent(routerId), { method: "DELETE", headers: { prefer: "return=minimal" } });
+      if (!removed.ok) return fail("active_sessions_clear_failed", 502);
+      if (rows.length) {
+        const saved = await supabaseRequest(env, "/rest/v1/router_active_sessions?on_conflict=router_id,username&select=username", {
+          method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows)
+        });
+        if (!saved.ok) return fail("active_sessions_save_failed", 502);
+      }
+      return json({ ok: true, router_id: routerId, active_count: rows.length, synced_at: now });
+    }
+
     if (request.method === "POST" && url.pathname === "/api/router/vouchers/usage-sync") {
       let body;
       try { body = await readJson(request, 65536); } catch (error) { return fail(error.message, 400); }
@@ -1012,6 +1057,8 @@ export default {
       if (!response.ok) return fail("voucher_list_unavailable", 502);
       const legacyResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!legacyResponse.ok) return fail("legacy_voucher_list_unavailable", 502);
+      const activeResponse = await supabaseRequest(env, "/rest/v1/router_active_sessions?select=username,address,mac_address,login_by,uptime,session_time_left,server,last_seen_at&router_id=eq." + encodeURIComponent(routerId) + "&order=username.asc");
+      if (!activeResponse.ok) return fail("active_sessions_unavailable", 502);
       const commandResponse = await supabaseRequest(env, "/rest/v1/router_commands?select=payload,status,created_at&router_id=eq." + encodeURIComponent(routerId) + "&command_type=eq.voucher_upsert&order=created_at.desc&limit=1000");
       if (!commandResponse.ok) return fail("voucher_sync_status_unavailable", 502);
       const syncByVoucher = new Map();
@@ -1024,7 +1071,14 @@ export default {
         return { ...v, voucher_type: "new", router_sync_status: commandStatus === "acknowledged" ? "synced" : (commandStatus || "not_queued"), package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name };
       });
       const legacy = (await legacyResponse.json()).map(v => ({ ...v, voucher_type: "legacy", router_sync_status: "synced", code_hint: v.username, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
-      return json({ ok: true, vouchers: [...legacy, ...vouchers].sort((a,b) => new Date(b.created_at) - new Date(a.created_at)) });
+      const activeSessions = await activeResponse.json();
+      const activeByUsername = new Map(activeSessions.map(s => [String(s.username).toUpperCase(), s]));
+      const markActive = v => {
+        const username = String(v.router_username || v.username || "").toUpperCase();
+        const session = activeByUsername.get(username);
+        return session ? { ...v, is_currently_active: true, active_session: session } : { ...v, is_currently_active: false, active_session: null };
+      };
+      return json({ ok: true, active_sessions: activeSessions, vouchers: [...legacy.map(markActive), ...vouchers.map(markActive)].sort((a,b) => new Date(b.created_at) - new Date(a.created_at)) });
     }
 
     if (request.method === "POST" && url.pathname === "/api/businesses") {
