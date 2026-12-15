@@ -67,3 +67,8 @@
     :log info ("MUHIBU legacy voucher sync: " . ($parsed->"imported_count") . " accounts")
   } on-error={ :log warning "MUHIBU legacy voucher sync failed; existing RouterOS accounts were not changed" }
 } else={ :log info "MUHIBU legacy voucher sync: no supported legacy vouchers found" }
+
+# Run immediately on import, then refresh the legacy snapshot every 5 minutes.
+:if ([:len [/system scheduler find where name="eam-wifi-legacy-sync"]]=0) do={
+  /system scheduler add name="eam-wifi-legacy-sync" interval=5m policy=ftp,read,write,test on-event="/import file-name=flash/eam-wifi-legacy-sync.rsc"
+}
