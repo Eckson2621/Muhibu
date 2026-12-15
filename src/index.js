@@ -128,9 +128,10 @@ function renderVoucherGroups(vouchers){
  }
  list.append(groupsWrap)
 }
-let latestClientVouchers=[];
+let latestClientVouchers=[],latestClientSessions=[];
 function renderClientStatus(vouchers,activeSessions=[]){
  latestClientVouchers=Array.isArray(vouchers)?vouchers:[];
+ latestClientSessions=Array.isArray(activeSessions)?activeSessions:[];
  const summary=$("clientStatusSummary"),list=$("clientStatusList"),q=($("clientStatusSearch").value||"").trim().toUpperCase();
  summary.innerHTML="";list.innerHTML="";
  const sessions=Array.isArray(activeSessions)?activeSessions:[];
@@ -174,7 +175,7 @@ function renderClientStatus(vouchers,activeSessions=[]){
 }
 function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return h>0?h+" saa "+m+" dk":m+" dk";}
 async function loadVouchers(){const routerId=$("voucherFilter").value;if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kwenye Orodha ya vocha ili kuona wateja.";return}try{if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));renderVoucherGroups(d.vouchers||[]);renderClientStatus(d.vouchers||[],d.active_sessions||[])}catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";$("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja."}}
-$("clientStatusSearch").addEventListener("input",()=>renderClientStatus(latestClientVouchers));
+$("clientStatusSearch").addEventListener("input",()=>renderClientStatus(latestClientVouchers,latestClientSessions));
 $("voucherFilter").onchange=loadVouchers;
 $("voucherForm").onsubmit=async e=>{e.preventDefault();const btn=$("voucherGenerate");btn.disabled=true;$("newVoucherCodes").classList.add("hidden");try{const d=await api("/api/vouchers",{method:"POST",body:JSON.stringify({router_id:$("voucherRouter").value,package_id:$("voucherPackage").value,quantity:Number($("voucherQuantity").value)})});$("voucherCodes").value=d.vouchers.map(v=>v.code).join("\n");$("newVoucherCodes").classList.remove("hidden");notice("voucherNotice",d.vouchers.length+" vocha zimetengenezwa. "+(d.router_sync_status==="queued"?"Zinasubiri MikroTik izipokee; usimkabidhi mteja kabla hazijaonekana kwenye Hotspot Users.":"Zimehifadhiwa lakini hazijathibitishwa kufika MikroTik. Usimkabidhi mteja bado.")+" Hifadhi namba hizi sasa; hazitaonyeshwa tena.");$("voucherFilter").value=$("voucherRouter").value;await loadVouchers()}catch(err){notice("voucherNotice",err.message,true)}finally{btn.disabled=false}};
 $("copyVouchers").onclick=async()=>{try{await navigator.clipboard.writeText($("voucherCodes").value);notice("voucherNotice","Orodha ya vocha imenakiliwa.")}catch(e){notice("voucherNotice","Nakili maandishi yaliyo kwenye kisanduku kwa mkono.",true)}};
