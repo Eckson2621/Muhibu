@@ -845,12 +845,12 @@ export default {
           if (typeof value === "number" && Number.isFinite(value) && value >= 0) return Math.floor(value);
           if (typeof value !== "string" || value.length > 64) return null;
           const raw = value.trim().toLowerCase();
-          if (/^\\d+:\\d{2}:\\d{2}$/.test(raw)) {
+          if (/^\d+:\d{2}:\d{2}$/.test(raw)) {
             const parts = raw.split(":").map(Number);
             return parts[0] * 3600 + parts[1] * 60 + parts[2];
           }
           let total = 0, matched = "";
-          const re = /(\\d+(?:\\.\\d+)?)(w|d|h|m|s)/g;
+          const re = /(\d+(?:\.\d+)?)(w|d|h|m|s)/g;
           let part;
           while ((part = re.exec(raw)) !== null) {
             matched += part[0];
