@@ -475,7 +475,7 @@ export default {
       const heartbeatLines = [
         ":local routerId \"' + routerId + '\"",
         ":local token \"' + token + '\"",
-        ":local payload (\"{\"router_id\":\"\" . $routerId . \"\",\"token\":\"\" . $token . \"\",\"heartbeat_only\":true}\")",
+        ":local payload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"heartbeat_only\\\":true}\")",
         ":do {",
         "  :local response [/tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/checkin\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$payload check-certificate=yes output=user as-value]",
         "  :local responseData ($response->\"data\")",
@@ -500,20 +500,20 @@ export default {
         "      :if (($used != \"0s\") || ($activeJson = \"true\")) do={",
         "        :if (!$usageFirst) do={ :set usageRecords ($usageRecords . \",\") }",
         "        :set usageFirst false",
-        "        :set usageRecords ($usageRecords . \"{\"voucher_id\":\"\" . $voucherId . \"\",\"username\":\"\" . $username . \"\",\"limit_uptime\":\"\" . $quota . \"\",\"uptime\":\"\" . $used . \"\",\"active_uptime\":\"\" . $activeTime . \"\",\"is_active\":\" . $activeJson . \"}\")",
+        "        :set usageRecords ($usageRecords . \"{\\\"voucher_id\\\":\\\"\" . $voucherId . \"\\\",\\\"username\\\":\\\"\" . $username . \"\\\",\\\"limit_uptime\\\":\\\"\" . $quota . \"\\\",\\\"uptime\\\":\\\"\" . $used . \"\\\",\\\"active_uptime\\\":\\\"\" . $activeTime . \"\\\",\\\"is_active\\\":\" . $activeJson . \"}\")",
         "      }",
         "    }",
         "  }",
         "}",
         ":if ([:len $usageRecords] > 0) do={",
-        "  :local usagePayload (\"{\"router_id\":\"\" . $routerId . \"\",\"token\":\"\" . $token . \"\",\"vouchers\":[\" . $usageRecords . \"]}\")",
+        "  :local usagePayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"vouchers\\\":[\" . $usageRecords . \"]}\")",
         "  :do { /tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/vouchers/usage-sync\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$usagePayload check-certificate=yes keep-result=no } on-error={ :log warning \"MUHIBU voucher usage sync failed\" }",
         "}"
       ];
       const agentLines = [
         ":local routerId \"' + routerId + '\"",
         ":local token \"' + token + '\"",
-        ":local payload (\"{\"router_id\":\"\" . $routerId . \"\",\"token\":\"\" . $token . \"\"}\")",
+        ":local payload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\"}\")",
         ":do {",
         "  :local response [/tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/checkin\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$payload check-certificate=yes output=user as-value]",
         "  :local responseData ($response->\"data\")",
@@ -549,7 +549,7 @@ export default {
         "    } on-error={ :set succeeded false }",
         "    :local ackOk \"false\"",
         "    :if ($succeeded) do={ :set ackOk \"true\" }",
-        "    :local ackPayload (\"{\"router_id\":\"\" . $routerId . \"\",\"token\":\"\" . $token . \"\",\"command_id\":\"\" . $commandId . \"\",\"ok\":\" . $ackOk . \"}\")",
+        "    :local ackPayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"command_id\\\":\\\"\" . $commandId . \"\\\",\\\"ok\\\":\" . $ackOk . \"}\")",
         "    :do { /tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/commands/ack\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$ackPayload check-certificate=yes keep-result=no } on-error={ :log warning \"MUHIBU command acknowledgement failed\" }",
         "  }",
         "} on-error={ :log warning \"MUHIBU agent poll failed\" }"
