@@ -135,27 +135,32 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[]){
  latestClientHistory=Array.isArray(clientHistory)?clientHistory:[];
  const summary=$("clientStatusSummary"),list=$("clientStatusList"),q=($("clientStatusSearch").value||"").trim().toUpperCase();
  summary.innerHTML="";list.innerHTML="";
- const sessions=latestClientSessions;
- const activeByUsername=new Map(sessions.map(s=>[String(s.username||"").toUpperCase(),s]));
+ const usernameOf=value=>String(value?.router_username||value?.username||"").trim().toUpperCase();
+ // A voucher has exactly one current state. Active Hotspot snapshots take priority
+ // over every older disconnected session recorded in client history.
+ const activeByUsername=new Map();
+ for(const session of latestClientSessions){
+  const key=usernameOf(session);
+  if(key&&!activeByUsername.has(key))activeByUsername.set(key,session);
+ }
  const synced=latestClientVouchers.filter(v=>v.time_mode==="uptime"&&(v.last_router_sync_at||v.source_snapshot_at));
- const online=sessions.map(session=>{
-  const v=latestClientVouchers.find(x=>String(x.router_username||x.username||"").toUpperCase()===String(session.username||"").toUpperCase())||{};
-  return {...v,router_username:session.username,is_currently_active:true,active_session:session};
+ const voucherByUsername=new Map(synced.map(v=>[usernameOf(v),v]).filter(([key])=>!!key));
+ const online=[...activeByUsername.entries()].map(([key,session])=>{
+  const voucher=voucherByUsername.get(key)||latestClientVouchers.find(v=>usernameOf(v)===key)||{};
+  return {...voucher,router_username:session.username,is_currently_active:true,active_session:session};
  });
- const historyOffline=latestClientHistory.filter(s=>!!s.disconnected_at).map(s=>({
-  router_username:s.username,history_session:true,history_id:s.id,address:s.address,mac_address:s.mac_address,
-  login_by:s.login_by,connected_at:s.connected_at,disconnected_at:s.disconnected_at,last_seen_at:s.last_seen_at
- }));
- const offlineVouchers=synced.filter(v=>!activeByUsername.has(String(v.router_username||v.username||"").toUpperCase())&&Number(v.used_seconds||0)>0);
- const historyKeys=new Set(historyOffline.map(s=>String(s.router_username||"").toUpperCase()));
- const offline=[...historyOffline,...offlineVouchers.filter(v=>!historyKeys.has(String(v.router_username||v.username||"").toUpperCase()))];
- for(const [value,label] of [[online.length,"Wapo Online"],[offline.length,"Sessions zilizokatika"],[online.length+offline.length,"Jumla ya sessions zilizorekodiwa"]]){
+ // Do not turn each disconnected session into a separate OFFLINE client card.
+ // Show one OFFLINE card per synced voucher, and never if that voucher is active now.
+ const offline=[...voucherByUsername.entries()]
+  .filter(([key,v])=>!activeByUsername.has(key)&&Number(v.used_seconds||0)>0)
+  .map(([,v])=>({...v,is_currently_active:false}));
+ for(const [value,label] of [[online.length,"Vocha Online"],[offline.length,"Vocha Offline"],[online.length+offline.length,"Jumla ya vocha zenye matumizi"]]){
   const box=document.createElement("div");box.className="voucher-stat";const n=document.createElement("strong");n.textContent=value;const t=document.createElement("span");t.textContent=label;box.append(n,t);summary.append(box);
  }
  const makeSection=(title,items,isOnline)=>{
   const section=document.createElement("section");section.className="voucher-group";
   const h=document.createElement("h3");h.textContent=title+" ("+items.length+")";section.append(h);
-  if(!items.length){const p=document.createElement("p");p.className="muted";p.textContent=isOnline?"Hakuna mteja aliye online kwa sasa.":"Hakuna mteja aliyewahi kutumia vocha kwenye router hii.";section.append(p);list.append(section);return}
+  if(!items.length){const p=document.createElement("p");p.className="muted";p.textContent=isOnline?"Hakuna mteja aliye online kwa sasa.":"Hakuna vocha iliyo offline yenye matumizi yaliyorekodiwa.";section.append(p);list.append(section);return}
   const wrap=document.createElement("div");wrap.className="voucher-items";wrap.style.display="grid";
   for(const v of items){
    const username=String(v.router_username||"EAM-••••"+(v.code_hint||"----"));
@@ -167,11 +172,9 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[]){
    const included=Number(v.included_seconds||0),used=Math.min(included,Number(v.used_seconds||0)),remaining=Math.max(0,included-used);
    const details=document.createElement("p");details.className="muted";
    const session=v.active_session||null;
-   details.textContent=v.history_session
-    ?"Aliingia: "+new Date(v.connected_at).toLocaleString()+" · Alitoka: "+new Date(v.disconnected_at).toLocaleString()
-    :(v.amount_tzs?"Kifurushi: TSh "+Number(v.amount_tzs).toLocaleString("en-US")+" · ":"")+(v.included_seconds?"Imetumika: "+formatDuration(used)+" · Imebaki: "+formatDuration(remaining):"Session: "+(session?.uptime||""));
+   details.textContent=(v.amount_tzs?"Kifurushi: TSh "+Number(v.amount_tzs).toLocaleString("en-US")+" · ":"")+(v.included_seconds?"Imetumika: "+formatDuration(used)+" · Imebaki: "+formatDuration(remaining):"Session: "+(session?.uptime||""));
    const sync=document.createElement("p");sync.className="muted";
-   sync.textContent=isOnline?"IP: "+(session?.address||"—")+" · MAC: "+(session?.mac_address||"—")+" · Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):v.history_session?"IP: "+(v.address||"—")+" · MAC: "+(v.mac_address||"—")+" · Login: "+(v.login_by||"—")+" · Router iliona mwisho: "+(v.last_seen_at?new Date(v.last_seen_at).toLocaleString():"—"):"Hali: hayupo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
+   sync.textContent=isOnline?"IP: "+(session?.address||"—")+" · MAC: "+(session?.mac_address||"—")+" · Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):"Hali: haipo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
    const bar=document.createElement("div");bar.style.cssText="height:7px;background:#29495a;border-radius:20px;overflow:hidden;margin-top:10px";
    const fill=document.createElement("div");fill.style.cssText="height:7px;background:"+(isOnline?"#16b8a8":"#d5a84a")+";width:"+(included?Math.min(100,used/included*100):0)+"%";bar.append(fill);
    card.append(head,details,sync,bar);wrap.append(card);
@@ -180,7 +183,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[]){
   list.append(section);
  };
  makeSection("Wateja waliopo Online",online,true);
- makeSection("Wateja waliotoka Online",offline,false);
+ makeSection("Wateja walio Offline",offline,false);
 }
 function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return h>0?h+" saa "+m+" dk":m+" dk";}
 async function loadVouchers(){const routerId=$("voucherFilter").value;if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kwenye Orodha ya vocha ili kuona wateja.";return}try{if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));renderVoucherGroups(d.vouchers||[]);renderClientStatus(d.vouchers||[],d.active_sessions||[],d.client_history||[])}catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";$("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja."}}
