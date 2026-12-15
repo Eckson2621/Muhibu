@@ -240,7 +240,7 @@ export default {
         ok: true,
         service: "EAM-WIFI New API",
         status: "running",
-        build_id: "2026-12-15-routeros-json-escaping-fix-2",
+        build_id: "2026-12-15-routeros-validator-charcode-fix-3",
         timestamp: new Date().toISOString(),
       });
     }
