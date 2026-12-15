@@ -665,6 +665,7 @@ export default {
           continue;
         }
         const included = Number(voucher.included_seconds);
+        // RouterOS cumulative user uptime excludes the live session; preserve the highest observed total.
         const observedUsed = Math.min(included, routerUsedSeconds + activeSeconds);
         const used = Math.min(included, Math.max(Number(voucher.used_seconds || 0), observedUsed));
         const terminal = ["revoked","expired","exhausted"].includes(voucher.status);
