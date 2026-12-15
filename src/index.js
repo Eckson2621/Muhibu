@@ -154,7 +154,7 @@ function renderClientStatus(vouchers){
    const included=Number(v.included_seconds||0),used=Math.min(included,Number(v.used_seconds||0)),remaining=Math.max(0,included-used);
    const details=document.createElement("p");details.className="muted";
    details.textContent="Kifurushi: TSh "+Number(v.amount_tzs||0).toLocaleString("en-US")+" · Imetumika: "+formatDuration(used)+" · Imebaki: "+formatDuration(remaining);
-   const sync=document.createElement("p");sync.className="muted";sync.textContent=(isOnline?"Hali: inaendelea kutumia":"Alionekana mwisho: ")+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
+   const sync=document.createElement("p");sync.className="muted";sync.textContent=(isOnline?"Hali: inaendelea kutumia":"Hali: hayupo kwenye Active Hotspot")+" · Usawazishaji wa mwisho: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
    const bar=document.createElement("div");bar.style.cssText="height:7px;background:#29495a;border-radius:20px;overflow:hidden;margin-top:10px";
    const fill=document.createElement("div");fill.style.cssText="height:7px;background:"+(isOnline?"#16b8a8":"#d5a84a")+";width:"+(included?Math.min(100,used/included*100):0)+"%";bar.append(fill);
    card.append(head,details,sync,bar);wrap.append(card);
