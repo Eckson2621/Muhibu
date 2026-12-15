@@ -137,7 +137,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[]){
  summary.innerHTML="";list.innerHTML="";
  const sessions=latestClientSessions;
  const activeByUsername=new Map(sessions.map(s=>[String(s.username||"").toUpperCase(),s]));
- const synced=latestClientVouchers.filter(v=>v.time_mode==="uptime"&&v.last_router_sync_at);
+ const synced=latestClientVouchers.filter(v=>v.time_mode==="uptime"&&(v.last_router_sync_at||v.source_snapshot_at));
  const online=sessions.map(session=>{
   const v=latestClientVouchers.find(x=>String(x.router_username||x.username||"").toUpperCase()===String(session.username||"").toUpperCase())||{};
   return {...v,router_username:session.username,is_currently_active:true,active_session:session};
@@ -1118,7 +1118,7 @@ export default {
         const commandStatus = syncByVoucher.get(v.id);
         return { ...v, voucher_type: "new", router_sync_status: commandStatus === "acknowledged" ? "synced" : (commandStatus || "not_queued"), package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name };
       });
-      const legacy = (await legacyResponse.json()).map(v => ({ ...v, voucher_type: "legacy", router_sync_status: "synced", code_hint: v.username, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
+      const legacy = (await legacyResponse.json()).map(v => ({ ...v, voucher_type: "legacy", router_username: v.username, router_sync_status: "synced", code_hint: v.username, last_router_sync_at: v.source_snapshot_at, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
       const activeSessions = await activeResponse.json();
       const clientHistory = await historyResponse.json();
       const activeByUsername = new Map(activeSessions.map(s => [String(s.username).toUpperCase(), s]));
