@@ -511,7 +511,7 @@ export default {
         "}"
       ];
       const agentLines = [
-        ":local routerId \"' + routerId + '\"",
+        ":local routerId \"" + routerId + "\"",
         ":local token \"' + token + '\"",
         ":local payload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\"}\")",
         ":do {",
