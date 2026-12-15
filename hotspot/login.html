@@ -6,53 +6,50 @@
   <meta name="theme-color" content="#071b2b">
   <title>EAM-WIFI | Ingia kwenye Wi-Fi</title>
   <style>
-    :root{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#edf6ff;background:#071b2b}
-    *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 85% 0,#15516a 0,transparent 42%),#071b2b}
-    .wrap{width:min(100%,420px)}
-    .brand{display:flex;align-items:center;gap:12px;margin:0 0 22px}
-    .mark{width:48px;height:48px;border-radius:15px;background:#19c2ad;color:#052b31;display:grid;place-items:center;font-weight:900;font-size:23px}
-    .brand h1{font-size:20px;margin:0;letter-spacing:.2px}.brand p{margin:4px 0 0;color:#a9c1d1;font-size:12px}
-    .panel{background:#102b3d;border:1px solid #285067;border-radius:22px;padding:25px;box-shadow:0 22px 65px #0005}
-    .eyebrow{color:#63dfd0;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}
-    h2{font-size:27px;line-height:1.12;margin:9px 0}
-    .intro{color:#b8ccda;font-size:14px;line-height:1.6;margin:0 0 22px}
-    label{display:block;color:#dceaf2;font-size:13px;font-weight:700;margin:0 0 8px}
-    input{width:100%;padding:15px 14px;border:1px solid #426176;border-radius:12px;background:#071f30;color:#fff;font-size:18px;letter-spacing:1.4px;outline:none}
-    input:focus{border-color:#21c9b5;box-shadow:0 0 0 3px #21c9b522}
-    button{width:100%;border:0;border-radius:12px;background:#20c3ae;color:#052b31;font-size:15px;font-weight:900;padding:15px;margin-top:15px;cursor:pointer}
-    button:disabled{opacity:.6}
-    .error{display:none;background:#512d37;color:#ffe2e7;border-radius:11px;padding:12px;margin:0 0 15px;font-size:13px;line-height:1.5}
-    .hint{font-size:12px;color:#a9c1d1;line-height:1.55;margin:16px 0 0}
-    footer{text-align:center;color:#7894a6;font-size:11px;margin:18px 0 0}
-  </style>
+:root{color-scheme:dark;font-family:Arial,Helvetica,sans-serif;background:#071a2d;color:#f4fbff;--mint:#43e0c0;--blue:#39a9ff;--gold:#ffd166;--muted:#b5cbd9}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 10% 0%,#174a69 0,transparent 38%),radial-gradient(ellipse at 95% 25%,#43245f 0,transparent 32%),#071a2d}
+main{width:min(760px,100%);margin:auto;padding:20px 14px 38px}.top{display:flex;align-items:center;gap:12px}.logo{width:52px;height:52px;border-radius:17px;background:linear-gradient(135deg,var(--mint),var(--blue));display:grid;place-items:center;color:#06243a;font-weight:900;font-size:25px;box-shadow:0 8px 24px #0005}.brand h1{font-size:24px;letter-spacing:1.5px;margin:0}.brand p{font-size:12px;color:var(--muted);margin:4px 0 0}
+.ticker{overflow:hidden;white-space:nowrap;border:1px solid #32627d;background:#0c2a40;border-radius:999px;margin:18px 0;padding:11px 0;color:var(--gold);font-size:13px;font-weight:bold}.ticker span{display:inline-block;padding-left:100%;animation:marquee 19s linear infinite}@keyframes marquee{to{transform:translateX(-100%)}}
+.hero{text-align:center;padding:12px 6px 16px}.hero h2{font-size:clamp(25px,6vw,38px);margin:8px 0;background:linear-gradient(90deg,var(--mint),#fff,var(--gold));background-clip:text;color:transparent}.hero p{color:var(--muted);line-height:1.55;margin:8px auto;max-width:520px;font-size:14px}
+.panel{background:linear-gradient(145deg,#112f49ee,#0c2338f2);border:1px solid #28516c;border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 14px 35px #0003}.heading{font-size:18px;margin:0 0 13px;display:flex;align-items:center;gap:8px}.dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px var(--mint)}
+.packages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.package{border:1px solid #32617b;background:#0a2033;border-radius:15px;padding:13px}.package b{display:block;font-size:15px}.package strong{display:block;color:var(--mint);font-size:21px;margin:7px 0 3px}.package small{color:var(--muted);font-size:12px}.loading{color:var(--muted);font-size:13px;grid-column:1/-1}
+label{display:block;font-size:13px;color:var(--muted);margin:0 0 8px}.code{width:100%;border:1px solid #47738d;background:#061a2b;color:#fff;border-radius:14px;padding:16px;font-size:19px;letter-spacing:2px;text-align:center;outline:none;text-transform:uppercase}.code:focus{border-color:var(--mint);box-shadow:0 0 0 3px #43e0c022}.submit{width:100%;border:0;border-radius:14px;padding:15px;margin-top:12px;background:linear-gradient(90deg,#43e0c0,#39a9ff);color:#052238;font-size:16px;font-weight:900;letter-spacing:.5px}.submit:disabled{opacity:.6}.hint{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}.error{display:none;background:#512c3b;color:#ffe5ed;border:1px solid #a84e69;padding:11px;border-radius:11px;font-size:13px;margin-bottom:12px}.support-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.support-item{border:1px solid #32617b;border-radius:14px;padding:13px;background:#0a2033}.support-item small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.support-item b{font-size:15px;overflow-wrap:anywhere}.action{display:inline-block;text-decoration:none;text-align:center;margin-top:10px;padding:10px 12px;border-radius:10px;background:#164e61;color:#e9fffb;font-weight:bold;font-size:12px}.payment{border-color:#8a7139;background:linear-gradient(145deg,#342d1c,#122b3e)}.payment b{color:var(--gold)}footer{text-align:center;color:#91adbf;font-size:11px;padding:12px 5px}
+@media(max-width:390px){.packages{grid-template-columns:1fr}.support-grid{grid-template-columns:1fr}.panel{padding:15px}}
+</style>
 </head>
 <body>
-  <main class="wrap">
-    <header class="brand">
-      <div class="mark">E</div>
-      <div><h1>EAM-WIFI</h1><p>Internet ya uhakika. Karibu.</p></div>
-    </header>
-    <section class="panel">
-      <div class="eyebrow">Wi-Fi access</div>
-      <h2>Karibu kwenye mtandao</h2>
-      <p class="intro">Ingiza namba ya vocha uliyopewa ili kuendelea kutumia intaneti.</p>
-      <div id="errorBox" class="error">$(error)</div>
-      <div id="apiError" class="error" role="alert"></div>
-      <form name="login" action="$(link-login-only)" method="post" $(if chap-id) onsubmit="return doLogin()" $(endif)>
-        <input type="hidden" name="dst" value="$(link-orig)">
-        <input type="hidden" name="popup" value="true">
-        <label for="voucher">Namba ya vocha</label>
-        <input id="voucher" name="username" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Mfano: EAM-XXXXXXXX-XXXXXXXX" maxlength="40" required>
-        <input id="password" name="password" type="hidden">
-        <button id="connect" type="submit">UNGANISHA INTERNET</button>
-      </form>
-      <p class="hint">Tumia vocha moja kwenye kifaa kimoja kwa wakati. Ikiwa vocha haikubaliwi, hakikisha umeandika herufi na namba kwa usahihi au wasiliana na msimamizi wa Wi-Fi.</p>
-    </section>
-    <footer>Powered by EAM VENTURES</footer>
-  </main>
+  <main>
+<header class="top"><div class="logo">E</div><div class="brand"><h1>EAM-WIFI</h1><p>INTERNET YA KASI · UNGANISHO RAHISI</p></div></header>
+<div class="ticker"><span>✨ KARIBU EAM-WIFI ✨ Nunua kifurushi chako, weka vocha na uanze kufurahia intaneti. Asante kwa kutuchagua! ✨</span></div>
+<section class="hero"><h2>Karibu kwenye EAM-WIFI</h2><p>Chagua kifurushi kinachokufaa, pata vocha kisha iandike hapa chini ili uunganishwe na intaneti.</p></section>
+<section class="panel"><h3 class="heading"><i class="dot"></i> VIFURUSHI VYA INTERNET</h3><div id="packages" class="packages"><div class="loading">Inapakia vifurushi…</div></div><p class="hint">Bei na muda huonyeshwa kulingana na vifurushi vilivyo hai kwenye mfumo wa MUHIBU.</p></section>
+<section class="panel"><h3 class="heading"><i class="dot"></i> INGIZA VOCHA YAKO</h3>
+<div id="errorBox" class="error">$(error)</div><div id="apiError" class="error" role="alert"></div>
+<form name="login" action="$(link-login-only)" method="post" $(if chap-id) onsubmit="return doLogin()" $(endif)>
+<input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true">
+<label for="voucher">Namba ya vocha</label><input id="voucher" class="code" name="username" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EAM-XXXXXXXX-XXXXXXXX" maxlength="40" required>
+<input id="password" name="password" type="hidden"><button id="connect" class="submit" type="submit">UNGANISHA KWENYE INTERNET</button></form>
+<p class="hint">Andika vocha uliyopewa. Huhitaji username na password tofauti.</p></section>
+<section class="panel"><h3 class="heading"><i class="dot"></i> MALIPO NA MSAADA</h3>
+<div class="support-grid"><div class="support-item payment"><small>LIPA KWA AIRTEL LIPA</small><b>653740570</b><div class="hint">Jina la mpokeaji: Eckson Mwampaja</div></div>
+<div class="support-item"><small>HUDUMA KWA WATEJA</small><b>0613 794 448</b><div class="hint">ECKSON AMULIKE MWAMPAJA</div><a class="action" href="tel:+255613794448">PIGA SIMU</a></div></div>
+<p class="hint">Kwa malipo ukiwa hapo hapo ulipo, tumia Airtel Lipa namba 653740570. Hakikisha jina la mpokeaji ni Eckson Mwampaja. Hifadhi ujumbe wa muamala kisha wasiliana nasi ili upokee vocha yako. Usishiriki PIN yako ya Airtel Money.</p>
+<a class="action" href="https://wa.me/255613794448?text=Habari%20EAM-WIFI%2C%20nahitaji%20msaada%20wa%20vocha." target="_blank" rel="noopener">WASILIANA KWA WHATSAPP</a></section>
+<footer>© EAM-WIFI · Powered by EAM VENTURES</footer>
+</main>
   <script src="/eam-config.js"></script>
   <script>
+(function(){
+ const box=document.getElementById("packages");
+ function formatTime(s){s=Number(s||0);if(!s)return "Muda maalumu";const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);let a=[];if(d)a.push(d+" siku");if(h)a.push(h+" saa");if(m&&!d)a.push(m+" dakika");return a.join(" ");}
+ fetch("https://muhibu.eckson.workers.dev/api/packages",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("fetch");return r.json()}).then(data=>{
+  const rows=Array.isArray(data.packages)?data.packages:[];box.innerHTML="";
+  if(!rows.length){box.innerHTML='<div class="loading">Vifurushi havipatikani kwa sasa. Tafadhali wasiliana na huduma kwa wateja.</div>';return;}
+  rows.forEach(p=>{const card=document.createElement("div");card.className="package";const name=document.createElement("b");name.textContent=p.name||p.code||"Kifurushi";const price=document.createElement("strong");price.textContent="TSh "+Number(p.price_tzs||0).toLocaleString("en-US");const time=document.createElement("small");time.textContent=formatTime(p.included_seconds);card.append(name,price,time);box.append(card);});
+ }).catch(()=>{box.innerHTML='<div class="loading">Imeshindikana kupakia vifurushi. Tafadhali wasiliana na huduma kwa wateja.</div>';});
+})();
+</script>
+<script>
     var eamLoginBusy=false;
     function eamShowError(message){
       var box=document.getElementById("apiError");
