@@ -488,7 +488,7 @@ export default {
         '        :if ([:len $existing] = 0) do={',
         '          :set existing [/ip hotspot user find where name=$username]',
         '        }',
-        :if ([:len $existing] > 0) do={',
+        '        :if ([:len $existing] > 0) do={',
         '          # Preserve RouterOS cumulative uptime and its original quota on retries/re-syncs.',
         '          /ip hotspot user set $existing name=$username password=$password profile=default disabled=no comment=$voucherComment',
         '        } else={',
