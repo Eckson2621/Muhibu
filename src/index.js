@@ -115,7 +115,7 @@ function renderVoucherGroups(vouchers){
   for(const [key,label,cls] of [["total","Jumla",""],["used","Zimetumika","good"],["unused","Hazijatumika","warn"],["pending","Zinasubiri router",""],["failed","Zimeshindwa",""],["expired","Zime-expire",""],["revoked","Zimefutwa",""]]){const badge=document.createElement("span");badge.className="voucher-count "+cls;badge.textContent=label+": "+counts[key];badges.append(badge)}
   const items=document.createElement("div");items.className="voucher-items";items.hidden=true;
   if(!group.vouchers.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Hakuna vocha za bei hii bado.";items.append(empty)}
-  for(const v of group.vouchers){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=(v.voucher_type==="legacy"?"Vocha ya zamani · ":"Vocha mpya · ")+(v.package_name||"Vocha");const p=document.createElement("p");p.className="muted";if(v.voucher_type==="legacy"){const remaining=Math.max(0,Number(v.included_seconds||0)-Number(v.used_seconds||0));p.textContent="Username: "+v.username+" · Imetumika: "+Math.floor(Number(v.used_seconds||0)/60)+" dk · Imebaki: "+Math.floor(remaining/60)+" dk"+(v.is_currently_active?" · Inaendelea kutumika":"")}else{p.textContent="Namba: •••• "+(v.code_hint||"----")}const st=document.createElement("span");st.className="status";st.textContent=voucherStatusLabel(v.status);const when=document.createElement("p");when.className="muted";when.textContent=new Date(v.created_at).toLocaleString();el.append(h,p,st,when);items.append(el)}
+  for(const v of group.vouchers){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=(v.voucher_type==="legacy"?"Vocha ya zamani · ":"Vocha mpya · ")+(v.package_name||"Vocha");const p=document.createElement("p");p.className="muted";if(v.voucher_type==="legacy"){const remaining=Math.max(0,Number(v.included_seconds||0)-Number(v.used_seconds||0));p.textContent="Username: "+v.username+" · Imetumika: "+Math.floor(Number(v.used_seconds||0)/60)+" dk · Imebaki: "+Math.floor(remaining/60)+" dk"+(v.is_currently_active?" · Inaendelea kutumika":"")}else{const used=Number(v.used_seconds||0);const remaining=Math.max(0,Number(v.included_seconds||0)-used);p.textContent="Namba: •••• "+(v.code_hint||"----")+" · Imetumika: "+Math.floor(used/60)+" dk · Imebaki: "+Math.floor(remaining/60)+" dk"+(v.is_currently_active?" · Inaendelea kutumika":"")+(v.last_router_sync_at?" · Takwimu zimesawazishwa":" · Inasubiri matumizi") }const st=document.createElement("span");st.className="status";st.textContent=voucherStatusLabel(v.status);const when=document.createElement("p");when.className="muted";when.textContent=new Date(v.created_at).toLocaleString();el.append(h,p,st,when);items.append(el)}
   toggle.onclick=()=>{items.hidden=!items.hidden;toggle.textContent=(items.hidden?"Angalia vocha (":"Ficha vocha (")+counts.total+")"};
   section.append(head,badges,items);groupsWrap.append(section)
  }
@@ -513,6 +513,34 @@ export default {
         '    :local ackPayload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"command_id\\\":\\\"" . $commandId . "\\\",\\\"ok\\\":" . $ackOk . "}")',
         '    :do { /tool fetch url="https://muhibu.eckson.workers.dev/api/router/commands/ack" http-method=post http-header-field="Content-Type: application/json" http-data=$ackPayload check-certificate=yes keep-result=no } on-error={ :log warning "EAM-WIFI command acknowledgement failed" }',
         '  }',
+        '  # Send cumulative voucher usage and active session uptime back to MUHIBU.',
+        '  :local usageRecords ""',
+        '  :local usageFirst true',
+        '  :foreach userId in=[/ip hotspot user find] do={',
+        '    :local username [/ip hotspot user get $userId name]',
+        '    :if ([:pick $username 0 4] = "EAM-") do={',
+        '      :local comment [/ip hotspot user get $userId comment]',
+        '      :local voucherId ""',
+        '      :if ([:pick $comment 0 9] = "EAM-WIFI:") do={ :set voucherId [:pick $comment 9 [:len $comment]] } else={ :if ([:len $comment] = 36) do={ :set voucherId $comment } }',
+        '      :if ($voucherId != "") do={',
+        '        :local quota [/ip hotspot user get $userId limit-uptime]',
+        '        :local used [/ip hotspot user get $userId uptime]',
+        '        :local activeIds [/ip hotspot active find where user=$username]',
+        '        :local activeTime "0s"',
+        '        :local activeJson "false"',
+        '        :if ([:len $activeIds] > 0) do={ :set activeJson "true"; :set activeTime [/ip hotspot active get [:pick $activeIds 0] uptime] }',
+        '        :if (($used != "0s") || ($activeJson = "true")) do={',
+        '          :if (!$usageFirst) do={ :set usageRecords ($usageRecords . ",") }',
+        '          :set usageFirst false',
+        '          :set usageRecords ($usageRecords . "{\\\"voucher_id\\\":\\\"" . $voucherId . "\\\",\\\"username\\\":\\\"" . $username . "\\\",\\\"limit_uptime\\\":\\\"" . $quota . "\\\",\\\"uptime\\\":\\\"" . $used . "\\\",\\\"active_uptime\\\":\\\"" . $activeTime . "\\\",\\\"is_active\\\":" . $activeJson . "}")',
+        '        }',
+        '      }',
+        '    }',
+        '  }',
+        '  :if ([:len $usageRecords] > 0) do={',
+        '    :local usagePayload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"vouchers\\\":[" . $usageRecords . "]}")',
+        '    :do { /tool fetch url="https://muhibu.eckson.workers.dev/api/router/vouchers/usage-sync" http-method=post http-header-field="Content-Type: application/json" http-data=$usagePayload check-certificate=yes keep-result=no } on-error={ :log warning "EAM-WIFI usage sync failed" }',
+        '  }',
         '}',
         '/system scheduler add name="eam-wifi-heartbeat" interval=1m policy=ftp,read,write,test on-event="/system script run eam-wifi-heartbeat"',
         '/system script run eam-wifi-heartbeat'
@@ -571,6 +599,91 @@ export default {
       if (!response.ok) return fail("admin_router_list_unavailable", 502);
       const routers = (await response.json()).map(r => ({ ...r, integration_status: r.integration_status === "not_configured" ? "not_configured" : (r.last_seen_at && Date.now() - new Date(r.last_seen_at).getTime() <= 150000 ? "online" : "offline") }));
       return json({ ok: true, routers });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/router/vouchers/usage-sync") {
+      let body;
+      try { body = await readJson(request, 65536); } catch (error) { return fail(error.message, 400); }
+      const routerId = typeof body.router_id === "string" ? body.router_id : "";
+      const token = typeof body.token === "string" ? body.token : "";
+      const records = Array.isArray(body.vouchers) ? body.vouchers : [];
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuid.test(routerId) || !/^[0-9a-f]{64}$/.test(token) || records.length < 1 || records.length > 100) return fail("invalid_usage_sync_request", 400);
+      const routerLookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,subscription_status,businesses!inner(status)&id=eq." + encodeURIComponent(routerId));
+      if (!routerLookup.ok) return fail("router_lookup_failed", 502);
+      const router = (await routerLookup.json())[0];
+      const stored = typeof router?.router_token_hash === "string" ? (router.router_token_hash.startsWith("\\x") ? router.router_token_hash.slice(2) : router.router_token_hash).toLowerCase() : "";
+      if (!router || router.businesses?.status !== "approved" || !["active","trial"].includes(router.subscription_status) || !safeEqual(stored, await sha256Hex(token))) return fail("invalid_router_credentials", 401);
+
+      const parseDurationSeconds = value => {
+        if (typeof value === "number" && Number.isFinite(value) && value >= 0) return Math.floor(value);
+        if (typeof value !== "string" || value.length > 64) return null;
+        const raw = value.trim().toLowerCase();
+        if (/^\d+:\d{2}:\d{2}$/.test(raw)) {
+          const parts = raw.split(":").map(Number);
+          return parts[0] * 3600 + parts[1] * 60 + parts[2];
+        }
+        let total = 0;
+        let matched = "";
+        const re = /(\d+(?:\.\d+)?)(w|d|h|m|s)/g;
+        let part;
+        while ((part = re.exec(raw)) !== null) {
+          matched += part[0];
+          const n = Number(part[1]);
+          const factor = part[2] === "w" ? 604800 : part[2] === "d" ? 86400 : part[2] === "h" ? 3600 : part[2] === "m" ? 60 : 1;
+          total += n * factor;
+        }
+        if (!matched || matched !== raw || !Number.isSafeInteger(Math.floor(total)) || total < 0 || total > 315360000) return null;
+        return Math.floor(total);
+      };
+
+      const synced = [];
+      const ignored = [];
+      const seen = new Set();
+      const now = new Date().toISOString();
+      for (const item of records) {
+        const voucherId = typeof item.voucher_id === "string" ? item.voucher_id : "";
+        const username = typeof item.username === "string" ? item.username.trim().toUpperCase() : "";
+        if (!uuid.test(voucherId) || !/^EAM-[A-Z0-9-]{6,40}$/.test(username) || seen.has(voucherId)) {
+          ignored.push(username || "invalid_record");
+          continue;
+        }
+        seen.add(voucherId);
+        const quotaSeconds = parseDurationSeconds(item.limit_uptime);
+        const routerUsedSeconds = parseDurationSeconds(item.uptime);
+        const activeSeconds = parseDurationSeconds(item.active_uptime ?? "0s");
+        if (quotaSeconds === null || routerUsedSeconds === null || activeSeconds === null || typeof item.is_active !== "boolean") {
+          ignored.push(username);
+          continue;
+        }
+        const lookup = await supabaseRequest(env, "/rest/v1/vouchers?select=id,included_seconds,time_mode,status,used_seconds&router_id=eq." + encodeURIComponent(routerId) + "&id=eq." + encodeURIComponent(voucherId) + "&limit=1");
+        if (!lookup.ok) return fail("voucher_usage_lookup_failed", 502);
+        const voucher = (await lookup.json())[0];
+        if (!voucher || voucher.time_mode !== "uptime" || !Number.isSafeInteger(Number(voucher.included_seconds)) ||
+            Number(voucher.included_seconds) <= 0 || quotaSeconds !== Number(voucher.included_seconds)) {
+          ignored.push(username);
+          continue;
+        }
+        const included = Number(voucher.included_seconds);
+        const observedUsed = Math.min(included, routerUsedSeconds + activeSeconds);
+        const used = Math.min(included, Math.max(Number(voucher.used_seconds || 0), observedUsed));
+        const terminal = ["revoked","expired","exhausted"].includes(voucher.status);
+        const status = terminal ? voucher.status : (used >= included ? "exhausted" : (used > 0 || item.is_active ? "active" : voucher.status));
+        const patch = {
+          used_seconds: used,
+          active_session_uptime_seconds: item.is_active ? Math.min(activeSeconds, included) : 0,
+          is_currently_active: item.is_active && used < included && !terminal,
+          last_router_sync_at: now,
+          router_username: username,
+          status
+        };
+        const saved = await supabaseRequest(env, "/rest/v1/vouchers?id=eq." + encodeURIComponent(voucherId) + "&router_id=eq." + encodeURIComponent(routerId), {
+          method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify(patch)
+        });
+        if (!saved.ok) return fail("voucher_usage_save_failed", 502);
+        synced.push({ username, used_seconds: used, remaining_seconds: Math.max(0, included - used), is_currently_active: patch.is_currently_active, status });
+      }
+      return json({ ok: true, router_id: routerId, synced_count: synced.length, ignored_count: ignored.length, synced, ignored, synced_at: now });
     }
 
     if (request.method === "POST" && url.pathname === "/api/router/vouchers/import") {
@@ -832,7 +945,7 @@ export default {
       const ownership = await supabaseRequest(env, "/rest/v1/routers?select=id,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
       if (!ownership.ok) return fail("router_ownership_check_failed", 502);
       if (!(await ownership.json()).length) return fail("approved_router_not_found", 404);
-      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
+      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,used_seconds,active_session_uptime_seconds,is_currently_active,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!response.ok) return fail("voucher_list_unavailable", 502);
       const legacyResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!legacyResponse.ok) return fail("legacy_voucher_list_unavailable", 502);
