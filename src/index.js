@@ -359,7 +359,7 @@ export default {
         ok: true,
         service: "EAM-WIFI New API",
         status: "running",
-        build_id: "2026-12-16-client-online-dashboard-1",
+        build_id: "2026-12-16-live-active-hotspot-1",
         timestamp: new Date().toISOString(),
       });
     }
