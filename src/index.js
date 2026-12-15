@@ -1,8 +1,8 @@
 const APP_HTML = String.raw`<!doctype html>
 <html lang="sw">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#071b2b"><title>EAM-WIFI</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071b2b"><meta name="description" content="MUHIBU – EAM-WIFI Hotspot na usimamizi wa vocha."><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="MUHIBU"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon.svg"><title>MUHIBU – EAM-WIFI</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,Arial,sans-serif;background:#071b2b;color:#edf6ff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#123d55 0,transparent 38%),#071b2b;min-height:100vh}
@@ -32,7 +32,7 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 @media(max-width:520px){main{padding:18px 13px 40px}.panel{padding:16px}.hero{padding-top:10px}}
 </style></head>
 <body><main>
-<div class="brand"><div class="mark">E</div><div><h1>EAM-WIFI</h1><p>Usimamizi wa Hotspot na Vocha</p></div></div>
+<div class="brand"><div class="mark">M</div><div style="flex:1"><h1>MUHIBU</h1><p>EAM-WIFI · Usimamizi wa Hotspot na Vocha</p></div><button id="installApp" class="secondary" type="button" hidden>Sakinisha App</button></div>
 <section class="hero"><h2>Karibu kwenye EAM-WIFI</h2><p>Dhibiti biashara yako ya Wi-Fi, angalia vifurushi na sajili biashara yako. Mfumo huu unatumia akaunti yako binafsi na taarifa zako zinalindwa.</p></section>
 <section id="auth" class="panel">
 <div class="tabs"><button id="loginTab" class="active" type="button">Ingia</button><button id="signupTab" class="secondary" type="button">Fungua akaunti</button></div>
@@ -140,6 +140,14 @@ async function loadAdminRouters(){try{const d=await api("/api/admin/routers");$(
 async function loadAdminBusinesses(){try{const d=await api("/api/admin/businesses");$("adminBusinesses").innerHTML="";if(!d.businesses?.length){$("adminBusinesses").textContent="Hakuna maombi ya biashara kwa sasa.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);if(b.status==="pending"){const actions=document.createElement("div");actions.className="actions";for(const [label,status] of [["Idhinisha","approved"],["Kataa","rejected"]]){const btn=document.createElement("button");btn.type="button";btn.textContent=label;if(status==="rejected")btn.className="secondary";btn.onclick=async()=>{btn.disabled=true;try{await api("/api/admin/businesses/"+encodeURIComponent(b.id),{method:"POST",body:JSON.stringify({status})});await loadAdminBusinesses();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true);btn.disabled=false}};actions.append(btn)}el.append(actions)}$("adminBusinesses").append(el)}}catch(e){$("adminBusinesses").textContent="Imeshindikana kupakia maombi ya usimamizi."}}
 $("businessForm").onsubmit=async e=>{e.preventDefault();const btn=$("businessSubmit");btn.disabled=true;try{const d=await api("/api/businesses",{method:"POST",body:JSON.stringify({name:$("businessName").value.trim(),business_type:$("businessType").value,phone:$("businessPhone").value.trim(),location:$("businessLocation").value.trim()})});notice("dashNotice","Ombi la "+d.business.name+" limetumwa. Linasubiri idhini.");$("businessForm").reset();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true)}finally{btn.disabled=false}};
 $("logout").onclick=()=>{accessToken="";$("dashboard").classList.add("hidden");$("auth").classList.remove("hidden");$("password").value="";clearNotice("authNotice");clearNotice("dashNotice")};
+</script>
+<script>
+let deferredInstallPrompt=null;
+const installButton=document.getElementById("installApp");
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;if(installButton)installButton.hidden=false});
+if(installButton)installButton.addEventListener("click",async()=>{if(!deferredInstallPrompt){notice("authNotice","Kama kitufe cha kusakinisha hakionekani, fungua menyu ya Chrome kisha chagua Install app au Add to Home screen.");return}deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;installButton.hidden=true});
+window.addEventListener("appinstalled",()=>{if(installButton)installButton.hidden=true;});
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/service-worker.js",{scope:"/"}).catch(error=>console.warn("MUHIBU offline support:",error)))}
 </script></body></html>`;
 
 const corsHeaders = {
