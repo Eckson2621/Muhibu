@@ -129,7 +129,7 @@ $("downloadVouchers").onclick=()=>{const blob=new Blob([$("voucherCodes").value+
 async function loadPackages(){try{const d=await api("/api/packages");$("packages").innerHTML="";if(!d.packages?.length){$("packages").textContent="Hakuna vifurushi vilivyowekwa.";return}for(const p of d.packages){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=p.name||p.code;const price=document.createElement("div");price.className="price";price.textContent="TSh "+Number(p.price_tzs).toLocaleString("en-US");const detail=document.createElement("p");detail.className="muted";detail.textContent=p.time_mode==="calendar"?"Muda wa kifurushi: siku za kalenda":("Muda wa matumizi: "+Math.round((p.included_seconds||0)/3600*10)/10+" saa");el.append(h,price,detail);$("packages").append(el)}}catch(e){$("packages").textContent="Vifurushi havijapatikana kwa sasa."}}
 async function loadBusinesses(){try{const d=await api("/api/businesses");$("businesses").innerHTML="";const hasBusinesses=!!d.businesses?.length;$("businessForm").classList.toggle("hidden",hasBusinesses);$("toggleBusinessForm").classList.toggle("hidden",!hasBusinesses);$("toggleBusinessForm").textContent=$("businessForm").classList.contains("hidden")?"+ Sajili biashara nyingine":"Funga fomu ya biashara";if(!hasBusinesses){$("businesses").textContent="Bado hujasajili biashara.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status==="approved"?"Imeidhinishwa":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);$("businesses").append(el)}}catch(e){$("businesses").textContent="Imeshindikana kupakia biashara."}}
 function normalizeRouterOsScript(value){return String(value||"").replace(/&#(?:x0*20|0*32);|&nbsp;/gi," ").replace(/&#(?:x[0-9a-f]+|[0-9]+);/gi,entity=>{const n=entity[2].toLowerCase()==="x"?parseInt(entity.slice(3,-1),16):parseInt(entity.slice(2,-1),10);return n===9||n===10||n===13||n===32?" ":entity;}).replace(/\[\s*(https?:\/\/[^\]\s]+)\s*\]\(\s*https?:\/\/[^\s)]+\s*\)/gi,"$1").replace(/\r\n?/g,"\n").split("\n").map(line=>line.replace(/[\t ]+$/g,"")).join("\n").trim();}
-function validateRouterOsScript(value){const script=normalizeRouterOsScript(value);const checks=[[/^\/system scheduler remove \[find name="eam-wifi-heartbeat"\]$/m,"Scheduler cleanup command missing"],[/^\/system script remove \[find name="eam-wifi-heartbeat"\]$/m,"Old script cleanup command missing"],[/^\/system script add name="eam-wifi-heartbeat" policy=ftp,read,write,test source=\{$/m,"Script permissions or declaration are incorrect"],[/^\s*:local routerId "[0-9a-f-]{36}"$/m,"Router ID is missing"],[/^\s*:local token "[0-9a-f]{64}"$/m,"Router token is missing"],[/^\s*:local payload \(.+\)$/m,"JSON payload declaration is missing"],[/^\s*:local response \[\/tool fetch url="https:\/\/muhibu\.eckson\.workers\.dev\/api\/router\/checkin" http-method=post http-header-field="Content-Type: application\/json" http-data=\$payload check-certificate=yes output=user as-value\]$/m,"Heartbeat URL or fetch command is invalid"],[/^\s*:local parsed \[:deserialize from=json value=\$responseData\]$/m,"JSON response parser is missing"],[/^\s*:foreach cmd in=\(\$parsed->"commands"\) do=\{$/m,"Command queue processing is missing"],[/^\s*:local ackPayload /m,"Command acknowledgement payload is missing"],[/^\s*:do \{ \/tool fetch url="https:\/\/muhibu\.eckson\.workers\.dev\/api\/router\/commands\/ack"/m,"Command acknowledgement request is missing"],[/^\/system scheduler add name="eam-wifi-heartbeat" interval=1m policy=ftp,read,write,test on-event="\/system script run eam-wifi-heartbeat"$/m,"Heartbeat scheduler is invalid"],[/^\/system script run eam-wifi-heartbeat$/m,"Initial heartbeat command is missing"]];if(!script)return {ok:false,error:"Hakuna command iliyopokelewa."};if(/\[[^\]]+\]\(https?:\/\//i.test(script))return {ok:false,error:"URL bado ina muundo wa Markdown."};if(/&#(?:x[0-9a-f]+|[0-9]+);|&nbsp;/i.test(script))return {ok:false,error:"Command bado ina HTML entities badala ya maandishi halisi."};const payloadLine=script.split("\n").find(line=>/^\s*:local payload\b/.test(line));if(!payloadLine||!payloadLine.includes("router_id")||!payloadLine.includes("token")||!payloadLine.includes("$routerId")||!payloadLine.includes("$token")||!payloadLine.includes(String.fromCharCode(92)+'"'))return {ok:false,error:"JSON payload escaping is incorrect"};const ackPayloadLine=script.split("\n").find(line=>/^\s*:local ackPayload\b/.test(line));if(!ackPayloadLine||!ackPayloadLine.includes("command_id")||!ackPayloadLine.includes("$commandId")||!ackPayloadLine.includes(String.fromCharCode(92)+'"'))return {ok:false,error:"JSON acknowledgement payload escaping is incorrect"};for(const [pattern,error] of checks)if(!pattern.test(script))return {ok:false,error};if(script.split("\n").length<35)return {ok:false,error:"Script ya command-sync haijakamilika."};if(!script.includes('commandType="voucher_upsert"')||!script.includes('commandType="voucher_disable"'))return {ok:false,error:"Utekelezaji wa aina zote za amri haupo."};return {ok:true,script};}
+function validateRouterOsScript(value){const script=normalizeRouterOsScript(value);const required=[["/system script add name=\"eam-wifi-heartbeat\"","Heartbeat script declaration missing"],["/system script add name=\"eam-wifi-agent\"","Agent script declaration missing"],["/system scheduler add name=\"eam-wifi-heartbeat\"","Heartbeat scheduler missing"],["/system scheduler add name=\"eam-wifi-agent\"","Agent scheduler missing"],["https://muhibu.eckson.workers.dev/api/router/checkin","MUHIBU check-in endpoint missing"],["https://muhibu.eckson.workers.dev/api/router/vouchers/usage-sync","MUHIBU usage-sync endpoint missing"],["https://muhibu.eckson.workers.dev/api/router/commands/ack","MUHIBU acknowledgement endpoint missing"],['commandType="voucher_upsert"',"Voucher upsert handling missing"],['commandType="voucher_disable"',"Voucher disable handling missing"]];if(!script)return {ok:false,error:"Hakuna command iliyopokelewa."};if(/mikro\.eckson\.workers\.dev/i.test(script))return {ok:false,error:"Script bado inaelekea kwenye endpoint ya zamani."};if(/\[[^\]]+\]\(https?:\/\//i.test(script)||/&#(?:x[0-9a-f]+|[0-9]+);|&nbsp;/i.test(script))return {ok:false,error:"Script ina Markdown au HTML entities."};if(!/^\/system scheduler remove \[find name="eam-wifi-heartbeat"\]$/m.test(script)||!/^\/system scheduler remove \[find name="eam-wifi-agent"\]$/m.test(script))return {ok:false,error:"Old scheduler cleanup commands missing"};for(const [needle,error] of required)if(!script.includes(needle))return {ok:false,error};if(!/https:\/\/muhibu\.eckson\.workers\.dev\/api\/router\/checkin/.test(script)||!script.includes("heartbeat_only"))return {ok:false,error:"Heartbeat-only check-in missing"};if(!script.includes("usagePayload")||!script.includes("ackPayload")||!script.includes("commandId"))return {ok:false,error:"Usage sync or command acknowledgement payload missing"};if(script.split("\n").length<65)return {ok:false,error:"Paired RouterOS installer is incomplete"};return {ok:true,script};}
 $("copyPair").onclick=async()=>{const checked=validateRouterOsScript($("pairCommands").value);if(!checked.ok){notice("dashNotice","Nimesimamisha kunakili command kwa usalama: "+checked.error,true);return;}const clean=checked.script;$("pairCommands").value=clean;try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(clean);notice("dashNotice","Amri zimekaguliwa na kunakiliwa. Bandika kwenye MikroTik Terminal.");}else{$("pairCommands").focus();$("pairCommands").select();notice("dashNotice","Amri zimekaguliwa. Chagua maandishi yote kisha Copy.");}}catch(e){$("pairCommands").focus();$("pairCommands").select();notice("dashNotice","Amri zimekaguliwa. Ruhusu Copy au chagua maandishi yote kisha Copy.");}};
 $("downloadPair").onclick=()=>{const checked=validateRouterOsScript($("pairCommands").value);if(!checked.ok){notice("dashNotice","Upakuaji umesimamishwa: "+checked.error,true);return;}const blob=new Blob([checked.script+"\n"],{type:"text/plain;charset=utf-8"});const href=URL.createObjectURL(blob);const a=document.createElement("a");a.href=href;a.download="eam-wifi-heartbeat.rsc";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(href);notice("dashNotice","Faili safi la RouterOS limepakuliwa. Fungua faili hilo kwa text editor; usinakili maandishi kutoka kwenye ukurasa uliopambwa.");};
 $("closePair").onclick=()=>{$("pairPanel").classList.add("hidden");$("pairCommands").value=""};
@@ -439,9 +439,12 @@ export default {
         });
         if (!expirySaved.ok) return fail("voucher_expiry_update_failed", 502);
       }
-      const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload&router_id=eq." + encodeURIComponent(routerId) + "&status=eq.pending&order=created_at.asc&limit=20");
-      if (!queued.ok) return fail("router_command_queue_unavailable", 502);
-      const commands = await queued.json();
+      let commands = [];
+      if (body.heartbeat_only !== true) {
+        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload&router_id=eq." + encodeURIComponent(routerId) + "&status=eq.pending&order=created_at.asc&limit=20");
+        if (!queued.ok) return fail("router_command_queue_unavailable", 502);
+        commands = await queued.json();
+      }
       return json({ ok: true, status: "online", checked_at: now, commands });
     }
 
@@ -461,90 +464,100 @@ export default {
         body: JSON.stringify({ router_token_hash: "\\x" + tokenHash, integration_status: "pending", last_seen_at: null, updated_at: new Date().toISOString() })
       });
       if (!saved.ok) return fail("router_pairing_setup_failed", 502);
-      const script = [
+      const common = [
         '/system scheduler remove [find name="eam-wifi-heartbeat"]',
+        '/system scheduler remove [find name="eam-wifi-agent"]',
+        '/system scheduler remove [find name="eam-wifi-command-agent"]',
         '/system script remove [find name="eam-wifi-heartbeat"]',
+        '/system script remove [find name="eam-wifi-agent"]',
+        '/system script remove [find name="eam-wifi-command-agent"]'
+      ];
+      const heartbeat = [
         '/system script add name="eam-wifi-heartbeat" policy=ftp,read,write,test source={',
-        '  :local routerId "' + routerId + '"',
-        '  :local token "' + token + '"',
-        '  :local payload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\"}")',
-        '  :local response [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload check-certificate=yes output=user as-value]',
-        '  :local responseData ($response->"data")',
-        '  :local parsed [:deserialize from=json value=$responseData]',
-        '  :foreach cmd in=($parsed->"commands") do={',
-        '    :local commandId ($cmd->"id")',
-        '    :local commandType ($cmd->"command_type")',
-        '    :local commandPayload ($cmd->"payload")',
-        '    :local voucherId ($commandPayload->"voucher_id")',
-        '    :local succeeded true',
-        '    :do {',
-        '      :if ($commandType="voucher_upsert") do={',
-        '        :local username ($commandPayload->"username")',
-        '        :local password ($commandPayload->"password")',
-        '        :local seconds ($commandPayload->"included_seconds")',
-        '        :local voucherComment ("EAM-WIFI:" . $voucherId)',
-        '        :local existing [/ip hotspot user find where comment=$voucherComment]',
-        '        # Backward-compatible match: older EAM vouchers used the package name as comment.',
-        '        :if ([:len $existing] = 0) do={',
-        '          :set existing [/ip hotspot user find where name=$username]',
-        '        }',
-        '        :if ([:len $existing] > 0) do={',
-        '          # Preserve RouterOS cumulative uptime and its original quota on retries/re-syncs.',
-        '          /ip hotspot user set $existing name=$username password=$password profile=default disabled=no comment=$voucherComment',
-        '        } else={',
-        '          # Set the total connected-time quota only when the voucher user is first created.',
-        '          :if ([:typeof $seconds]="num" && $seconds > 0) do={',
-        '            :local limitText ($seconds . "s")',
-        '            /ip hotspot user add name=$username password=$password profile=default disabled=no limit-uptime=$limitText comment=$voucherComment',
-        '          } else={',
-        '            /ip hotspot user add name=$username password=$password profile=default disabled=no comment=$voucherComment',
-        '          }',
-        '        }',
-        '      } else={',
-        '        :if ($commandType="voucher_disable") do={',
-        '          /ip hotspot user set [find where comment=("EAM-WIFI:" . $voucherId)] disabled=yes',
-        '        } else={',
-        '          :error "Unsupported EAM-WIFI command"',
-        '        }',
-        '      }',
-        '    } on-error={ :set succeeded false }',
-        '    :local ackOk "false"',
-        '    :if ($succeeded) do={ :set ackOk "true" }',
-        '    :local ackPayload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"command_id\\\":\\\"" . $commandId . "\\\",\\\"ok\\\":" . $ackOk . "}")',
-        '    :do { /tool fetch url="https://muhibu.eckson.workers.dev/api/router/commands/ack" http-method=post http-header-field="Content-Type: application/json" http-data=$ackPayload check-certificate=yes keep-result=no } on-error={ :log warning "EAM-WIFI command acknowledgement failed" }',
-        '  }',
-        '  # Send cumulative voucher usage and active session uptime back to MUHIBU.',
-        '  :local usageRecords ""',
-        '  :local usageFirst true',
-        '  :foreach userId in=[/ip hotspot user find] do={',
+        '  :local routerId "' + routerId + '"
+        '  :local token "' + token + '"
+        '  :local payload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"heartbeat_only\\\":true}")',
+        '  :do {',
+        '    :local response [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload check-certificate=yes output=user as-value]',
+        '    :local responseData ($response->"data")',
+        '    :local parsed [:deserialize from=json value=$responseData]',
+        '    :if (($parsed->"ok") != true) do={ :error "MUHIBU heartbeat rejected" }',
+        '  } on-error={ :log warning "MUHIBU heartbeat failed"; :return }',
+        '  :local usageRecords ""
+        '  :local usageFirst true
+        '  :foreach userId in=[/ip hotspot user find] do={
         '    :local username [/ip hotspot user get $userId name]',
-        '    :if ([:pick $username 0 4] = "EAM-") do={',
+        '    :if ([:pick $username 0 4] = "EAM-") do={
         '      :local comment [/ip hotspot user get $userId comment]',
-        '      :local voucherId ""',
-        '      :if ([:pick $comment 0 9] = "EAM-WIFI:") do={ :set voucherId [:pick $comment 9 [:len $comment]] } else={ :if ([:len $comment] = 36) do={ :set voucherId $comment } }',
-        '      :if ($voucherId != "") do={',
+        '      :local voucherId ""
+        '      :if ([:pick $comment 0 9] = "EAM-WIFI:") do={ :set voucherId [:pick $comment 9 [:len $comment]] }
+        '      :if ($voucherId != "") do={
         '        :local quota [/ip hotspot user get $userId limit-uptime]',
         '        :local used [/ip hotspot user get $userId uptime]',
         '        :local activeIds [/ip hotspot active find where user=$username]',
-        '        :local activeTime "0s"',
-        '        :local activeJson "false"',
-        '        :if ([:len $activeIds] > 0) do={ :set activeJson "true"; :set activeTime [/ip hotspot active get [:pick $activeIds 0] uptime] }',
-        '        :if (($used != "0s") || ($activeJson = "true")) do={',
-        '          :if (!$usageFirst) do={ :set usageRecords ($usageRecords . ",") }',
-        '          :set usageFirst false',
-        '          :set usageRecords ($usageRecords . "{\\\"voucher_id\\\":\\\"" . $voucherId . "\\\",\\\"username\\\":\\\"" . $username . "\\\",\\\"limit_uptime\\\":\\\"" . $quota . "\\\",\\\"uptime\\\":\\\"" . $used . "\\\",\\\"active_uptime\\\":\\\"" . $activeTime . "\\\",\\\"is_active\\\":" . $activeJson . "}")',
-        '        }',
-        '      }',
-        '    }',
-        '  }',
-        '  :if ([:len $usageRecords] > 0) do={',
-        '    :local usagePayload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"vouchers\\\":[" . $usageRecords . "]}")',
-        '    :do { /tool fetch url="https://muhibu.eckson.workers.dev/api/router/vouchers/usage-sync" http-method=post http-header-field="Content-Type: application/json" http-data=$usagePayload check-certificate=yes keep-result=no } on-error={ :log warning "EAM-WIFI usage sync failed" }',
-        '  }',
-        '}',
-        '/system scheduler add name="eam-wifi-heartbeat" interval=1m policy=ftp,read,write,test on-event="/system script run eam-wifi-heartbeat"',
-        '/system script run eam-wifi-heartbeat'
-      ].join("\n");
+        '        :local activeTime "0s"
+        '        :local activeJson "false"
+        '        :if ([:len $activeIds] > 0) do={ :set activeJson "true"; :set activeTime [/ip hotspot active get [:pick $activeIds 0] uptime] }
+        '        :if (($used != "0s") || ($activeJson = "true")) do={
+        '          :if (!$usageFirst) do={ :set usageRecords ($usageRecords . ",") }
+        '          :set usageFirst false
+        '          :set usageRecords ($usageRecords . "{\\\"voucher_id\\\":\\\"" . $voucherId . "\\\",\\\"username\\\":\\\"" . $username . "\\\",\\\"limit_uptime\\\":\\\"" . $quota . "\\\",\\\"uptime\\\":\\\"" . $used . "\\\",\\\"active_uptime\\\":\\\"" . $activeTime . "\\\",\\\"is_active\\\":" . $activeJson . "}")
+        '        }
+        '      }
+        '    }
+        '  }
+        '  :if ([:len $usageRecords] > 0) do={
+        '    :local usagePayload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"vouchers\\\":[" . $usageRecords . "]}")
+        '    :do { /tool fetch url="https://muhibu.eckson.workers.dev/api/router/vouchers/usage-sync" http-method=post http-header-field="Content-Type: application/json" http-data=$usagePayload check-certificate=yes keep-result=no } on-error={ :log warning "MUHIBU voucher usage sync failed" }
+        '  }
+        '}
+      ];
+      const agent = [
+        '/system script add name="eam-wifi-agent" policy=ftp,read,write,test source={',
+        '  :local routerId "' + routerId + '"
+        '  :local token "' + token + '"
+        '  :local payload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\"}")',
+        '  :do {
+        '    :local response [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$payload check-certificate=yes output=user as-value]
+        '    :local responseData ($response->"data")
+        '    :local parsed [:deserialize from=json value=$responseData]
+        '    :if (($parsed->"ok") != true) do={ :error "MUHIBU command poll rejected" }
+        '    :foreach cmd in=($parsed->"commands") do={
+        '      :local commandId ($cmd->"id")
+        '      :local commandType ($cmd->"command_type")
+        '      :local commandPayload ($cmd->"payload")
+        '      :local voucherId ($commandPayload->"voucher_id")
+        '      :local succeeded true
+        '      :do {
+        '        :if ($commandType="voucher_upsert") do={
+        '          :local username ($commandPayload->"username")
+        '          :local password ($commandPayload->"password")
+        '          :local seconds ($commandPayload->"included_seconds")
+        '          :local voucherComment ("EAM-WIFI:" . $voucherId)
+        '          :local existing [/ip hotspot user find where comment=$voucherComment]
+        '          :if ([:len $existing] = 0) do={ :set existing [/ip hotspot user find where name=$username] }
+        '          :if ([:len $existing] > 0) do={
+        '            /ip hotspot user set $existing name=$username password=$password profile=default disabled=no comment=$voucherComment
+        '          } else={
+        '            :if ([:typeof $seconds]="num" && $seconds > 0) do={
+        '              /ip hotspot user add name=$username password=$password profile=default disabled=no limit-uptime=($seconds . "s") comment=$voucherComment
+        '            } else={ :error "Invalid voucher duration" }
+        '          }
+        '        } else={
+        '          :if ($commandType="voucher_disable") do={
+        '            /ip hotspot user set [find where comment=("EAM-WIFI:" . $voucherId)] disabled=yes
+        '          } else={ :error "Unsupported MUHIBU command" }
+        '        }
+        '      } on-error={ :set succeeded false }
+        '      :local ackOk "false"
+        '      :if ($succeeded) do={ :set ackOk "true" }
+        '      :local ackPayload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"command_id\\\":\\\"" . $commandId . "\\\",\\\"ok\\\":" . $ackOk . "}")
+        '      :do { /tool fetch url="https://muhibu.eckson.workers.dev/api/router/commands/ack" http-method=post http-header-field="Content-Type: application/json" http-data=$ackPayload check-certificate=yes keep-result=no } on-error={ :log warning "MUHIBU command acknowledgement failed" }
+        '    }
+        '  } on-error={ :log warning "MUHIBU agent poll failed" }
+        '}
+      ];
+      const script = [...common, ...heartbeat, '/system scheduler add name="eam-wifi-heartbeat" interval=1m policy=ftp,read,write,test on-event="/system script run eam-wifi-heartbeat"', ...agent, '/system scheduler add name="eam-wifi-agent" interval=15s policy=ftp,read,write,test on-event="/system script run eam-wifi-agent"', '/system script run eam-wifi-heartbeat', '/system script run eam-wifi-agent'].join("\\n");
       return json({ ok: true, router_id: routerId, routeros_script_b64: btoa(script), token_once: true });
     }
 
