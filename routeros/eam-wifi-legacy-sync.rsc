@@ -22,12 +22,14 @@
 :local records ""
 :local first true
 :local count 0
+:local skippedPassword 0
+:local skippedPackage 0
 :foreach userId in=[/ip hotspot user find] do={
   :local username [/ip hotspot user get $userId name]
   :if (([:pick $username 0 3]="EAM") && ([:pick $username 0 4]!="EAM-") && ($username!="default-trial")) do={
     :local password [/ip hotspot user get $userId password]
-    :local quota [/ip hotspot user get $userId limit-uptime]
-    :local used [/ip hotspot user get $userId uptime]
+    :local quota [:tostr [/ip hotspot user get $userId limit-uptime]]
+    :local used [:tostr [/ip hotspot user get $userId uptime]]
     :local amount 0
     :local included 0
     :if (($quota="2h") || ($quota="2:00:00") || ($quota="02:00:00")) do={ :set amount 200; :set included 7200 }
@@ -35,40 +37,45 @@
     :if (($quota="6h") || ($quota="6:00:00") || ($quota="06:00:00")) do={ :set amount 500; :set included 21600 }
     :if (($quota="10h") || ($quota="10:00:00")) do={ :set amount 800; :set included 36000 }
     :if (($quota="1d") || ($quota="24h") || ($quota="1d 00:00:00") || ($quota="1d00:00:00")) do={ :set amount 1000; :set included 86400 }
-    :if (($password!="") && ($included>0)) do={
-      :local activeIds [/ip hotspot active find where user=$username]
-      :local activeTime "0s"
-      :local activeJson "false"
-      :local mac ""
-      :if ([:len $activeIds]>0) do={
-        :local activeId [:pick $activeIds 0]
-        :set activeJson "true"
-        :set activeTime [/ip hotspot active get $activeId uptime]
-        :set mac [/ip hotspot active get $activeId mac-address]
+    :if ($included>0) do={
+      :if ($password="") do={ :set skippedPassword ($skippedPassword+1) } else={
+        :local activeIds [/ip hotspot active find where user=$username]
+        :local activeTime "0s"
+        :local activeJson "false"
+        :local mac ""
+        :if ([:len $activeIds]>0) do={
+          :local activeId [:pick $activeIds 0]
+          :set activeJson "true"
+          :set activeTime [:tostr [/ip hotspot active get $activeId uptime]]
+          :set mac [/ip hotspot active get $activeId mac-address]
+        }
+        :if ($count>=100) do={ :log warning "MUHIBU legacy sync: batch limit 100 reached"; :break }
+        :if (!$first) do={ :set records ($records . ",") }
+        :set first false
+        :local jUser [:serialize to=json value=$username]
+        :local jPass [:serialize to=json value=$password]
+        :local jMac [:serialize to=json value=$mac]
+        :set records ($records . "{\"username\":" . $jUser . ",\"password\":" . $jPass . ",\"amount_tzs\":" . $amount . ",\"included_seconds\":" . $included . ",\"used_seconds\":\"" . $used . "\",\"active_session_uptime_seconds\":\"" . $activeTime . "\",\"is_currently_active\":" . $activeJson . ",\"mac_address\":" . $jMac . "}")
+        :set count ($count+1)
       }
-      :if ($count>=100) do={ :log warning "MUHIBU legacy sync: more than 100 legacy users; remaining users will sync on next run"; :break }
-      :if (!$first) do={ :set records ($records . ",") }
-      :set first false
-      :local jUser [:serialize to=json value=$username]
-      :local jPass [:serialize to=json value=$password]
-      :local jMac [:serialize to=json value=$mac]
-      :set records ($records . "{\"username\":" . $jUser . ",\"password\":" . $jPass . ",\"amount_tzs\":" . $amount . ",\"included_seconds\":" . $included . ",\"used_seconds\":" . $used . ",\"active_session_uptime_seconds\":\"" . $activeTime . "\",\"is_currently_active\":" . $activeJson . ",\"mac_address\":" . $jMac . "}")
-      :set count ($count+1)
-    }
+    } else={ :set skippedPackage ($skippedPackage+1) }
   }
 }
+:log info ("MUHIBU legacy scan: candidates=" . $count . " skipped_no_password=" . $skippedPassword . " skipped_package=" . $skippedPackage)
 :if ($count>0) do={
   :local payload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"vouchers\":[" . $records . "]}")
   :do {
     :local response [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/vouchers/import" http-method=post http-header-field="Content-Type: application/json" http-data=$payload check-certificate=yes output=user as-value]
-    :if (($response->"status")!="finished") do={ :error "request_not_finished" }
-    :local parsed [:deserialize from=json value=($response->"data")]
-    :if (($parsed->"ok")!=true) do={ :error "API_rejected_legacy_snapshot" }
-    :log info ("MUHIBU legacy voucher sync: " . ($parsed->"imported_count") . " accounts")
-  } on-error={ :log warning "MUHIBU legacy voucher sync failed; existing RouterOS accounts were not changed" }
-} else={ :log info "MUHIBU legacy voucher sync: no supported legacy vouchers found" }
+    :local responseData ($response->"data")
+    :if (($response->"status")!="finished") do={ :log warning ("MUHIBU legacy HTTP status: " . ($response->"status")); :error "http_request_failed" }
+    :local parsed [:deserialize from=json value=$responseData]
+    :if (($parsed->"ok")!=true) do={ :log warning ("MUHIBU legacy API rejected: " . $responseData); :error "api_rejected_snapshot" }
+    :log info ("MUHIBU legacy voucher sync: imported=" . ($parsed->"imported_count"))
+  } on-error={ :log warning "MUHIBU legacy voucher sync failed; existing RouterOS accounts were not changed (see preceding error)" }
+} else={ :log warning "MUHIBU legacy sync: no eligible records; see scan counts above" }
 
-# Run immediately on import, then refresh the legacy snapshot every 5 minutes.
 :if ([:len [/system scheduler find where name="eam-wifi-legacy-sync"]]=0) do={
-  /system scheduler add name="eam-wifi-legacy-sync" interval=5m policy=ftp,read,write,test on-event="/import file-name=flash/eam-wifi-legacy-sync.rsc"
+  /system scheduler add name="eam-wifi-legacy-sync" interval=5m policy=ftp,read,write,test on-event="/import file-name=flash/eam-wifi-legacy-sync-v3.rsc"
+} else={
+  /system scheduler set [find where name="eam-wifi-legacy-sync"] on-event="/import file-name=flash/eam-wifi-legacy-sync-v3.rsc"
 }
