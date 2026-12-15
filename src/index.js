@@ -1008,7 +1008,7 @@ export default {
       const ownership = await supabaseRequest(env, "/rest/v1/routers?select=id,businesses!inner(owner_user_id,status)&id=eq." + encodeURIComponent(routerId) + "&businesses.owner_user_id=eq." + encodeURIComponent(user.id) + "&businesses.status=eq.approved");
       if (!ownership.ok) return fail("router_ownership_check_failed", 502);
       if (!(await ownership.json()).length) return fail("approved_router_not_found", 404);
-      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,used_seconds,active_session_uptime_seconds,is_currently_active,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
+      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!response.ok) return fail("voucher_list_unavailable", 502);
       const legacyResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!legacyResponse.ok) return fail("legacy_voucher_list_unavailable", 502);
