@@ -473,8 +473,8 @@ export default {
         '/system script remove [find name="eam-wifi-command-agent"]'
       ];
       const heartbeatLines = [
-        ":local routerId \"' + routerId + '\"",
-        ":local token \"' + token + '\"",
+        ':local routerId "' + routerId + '"',
+        ':local token "' + token + '"',
         ":local payload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"heartbeat_only\\\":true}\")",
         ":do {",
         "  :local response [/tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/checkin\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$payload check-certificate=yes output=user as-value]",
