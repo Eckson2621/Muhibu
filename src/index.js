@@ -512,7 +512,7 @@ export default {
       ];
       const agentLines = [
         ":local routerId \"" + routerId + "\"",
-        ":local token \"' + token + '\"",
+        ":local token \"" + token + "\"",
         ":local payload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\"}\")",
         ":do {",
         "  :local response [/tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/checkin\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$payload check-certificate=yes output=user as-value]",
