@@ -867,24 +867,15 @@ export default {
       }
       const historyRows = rows.map(row => ({
         username: row.username, address: row.address, mac_address: row.mac_address,
-        login_by: row.login_by, server: row.server, bytes_in: row.bytes_in, bytes_out: row.bytes_out
+        login_by: row.login_by, server: row.server, uptime: row.uptime,
+        session_time_left: row.session_time_left, bytes_in: row.bytes_in, bytes_out: row.bytes_out
       }));
+      // The database RPC atomically updates durable history and the live-session table.
+      // It also converts cumulative HotSpot user counters into per-session byte deltas.
       const historySaved = await supabaseRequest(env, "/rest/v1/rpc/record_router_client_snapshot", {
         method: "POST", body: JSON.stringify({ p_router_id: routerId, p_sessions: historyRows })
       });
-      if (!historySaved.ok) return fail("client_history_save_failed", 502);
-      if (rows.length) {
-        const saved = await supabaseRequest(env, "/rest/v1/router_active_sessions?on_conflict=router_id,username&select=username", {
-          method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows)
-        });
-        if (!saved.ok) return fail("active_sessions_save_failed", 502);
-        const keep = Array.from(seen).map(name => '"' + name + '"').join(",");
-        const removed = await supabaseRequest(env, "/rest/v1/router_active_sessions?router_id=eq." + encodeURIComponent(routerId) + "&username=not.in.(" + encodeURIComponent(keep) + ")", { method: "DELETE", headers: { prefer: "return=minimal" } });
-        if (!removed.ok) return fail("active_sessions_cleanup_failed", 502);
-      } else {
-        const removed = await supabaseRequest(env, "/rest/v1/router_active_sessions?router_id=eq." + encodeURIComponent(routerId), { method: "DELETE", headers: { prefer: "return=minimal" } });
-        if (!removed.ok) return fail("active_sessions_clear_failed", 502);
-      }
+      if (!historySaved.ok) return fail("client_snapshot_save_failed", 502);
       const syncMarked = await supabaseRequest(env, "/rest/v1/routers?id=eq." + encodeURIComponent(routerId), {
         method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ active_sync_at: now })
       });
