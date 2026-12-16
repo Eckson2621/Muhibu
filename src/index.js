@@ -283,7 +283,8 @@ function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||
 function formatBytes(value){const bytes=Math.max(0,Number(value)||0);if(bytes<1024)return bytes+" B";const units=["KB","MB","GB","TB"];let n=bytes/1024,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toFixed(n>=100?0:n>=10?1:2)+" "+units[i];}
 let voucherLoadInProgress=false,voucherLoadQueued=false,lastSuccessfulVoucherRouterId="",historyPageOffset=0,historyHasMore=false,historyPageRows=[];
 const waitForVoucherRetry=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function loadVouchers(){
+async function loadVouchers(appendHistory=false){
+ if(!appendHistory){historyPageOffset=0;historyPageRows=[]}
  const routerId=$("voucherFilter").value;
  if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kuona wateja.";lastSuccessfulVoucherRouterId="";return}
  if(voucherLoadInProgress){voucherLoadQueued=true;return}
@@ -339,8 +340,8 @@ $("clientStatusSearch").addEventListener("input",()=>renderClientStatus(latestCl
 $("clientRefreshButton").addEventListener("click",loadVouchers);
 $("voucherFilter").onchange=()=>{historyPageOffset=0;historyPageRows=[];loadVouchers()};
 $("historyFilterButton").addEventListener("click",()=>{const from=$("historyFrom").value,to=$("historyTo").value;if(from&&to&&from>to){notice("voucherNotice","Tarehe ya kuanzia haiwezi kuwa baada ya tarehe ya mwisho.",true);return}historyPageOffset=0;historyPageRows=[];loadVouchers()});
-$("historyNextButton").addEventListener("click",()=>{if(!historyHasMore)return;historyPageOffset=historyPageRows.length;loadVouchers()});
-$("historyExportButton").addEventListener("click",()=>{const fields=["username","connected_at","disconnected_at","address","mac_address","login_by","bytes_in","bytes_out"];const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';const rows=[fields.join(","),...latestClientHistory.map(row=>fields.map(key=>quote(row[key])).join(","))];const blob=new Blob(["\\uFEFF"+rows.join("\\r\\n")],{type:"text/csv;charset=utf-8"});const href=URL.createObjectURL(blob);const a=document.createElement("a");a.href=href;a.download="MUHIBU-historia-ya-matumizi.csv";a.click();URL.revokeObjectURL(href)});
+$("historyNextButton").addEventListener("click",()=>{if(!historyHasMore)return;historyPageOffset=historyPageRows.length;loadVouchers(true)});
+$("historyExportButton").addEventListener("click",()=>{const fields=["username","connected_at","disconnected_at","address","mac_address","login_by","bytes_in","bytes_out"];const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';const rows=[fields.join(","),...latestClientHistory.map(row=>fields.map(key=>quote(row[key])).join(","))];const blob=new Blob(["\uFEFF"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});const href=URL.createObjectURL(blob);const a=document.createElement("a");a.href=href;a.download="MUHIBU-historia-ya-matumizi.csv";a.click();URL.revokeObjectURL(href)});
 $("voucherForm").onsubmit=async e=>{e.preventDefault();const btn=$("voucherGenerate");btn.disabled=true;$("newVoucherCodes").classList.add("hidden");try{const d=await api("/api/vouchers",{method:"POST",body:JSON.stringify({router_id:$("voucherRouter").value,package_id:$("voucherPackage").value,quantity:Number($("voucherQuantity").value)})});$("voucherCodes").value=d.vouchers.map(v=>v.code).join("\n");$("newVoucherCodes").classList.remove("hidden");notice("voucherNotice",d.vouchers.length+" vocha zimetengenezwa. "+(d.router_sync_status==="queued"?"Zinasubiri MikroTik izipokee; usimkabidhi mteja kabla hazijaonekana kwenye Hotspot Users.":"Zimehifadhiwa lakini hazijathibitishwa kufika MikroTik. Usimkabidhi mteja bado.")+" Unaweza kuzipata tena kwenye Orodha ya vocha kwa kifurushi husika na kunakili kila moja kivyake.");$("voucherFilter").value=$("voucherRouter").value;await loadVouchers()}catch(err){notice("voucherNotice",err.message,true)}finally{btn.disabled=false}};
 $("copyVouchers").onclick=async()=>{try{await navigator.clipboard.writeText($("voucherCodes").value);notice("voucherNotice","Orodha ya vocha imenakiliwa.")}catch(e){notice("voucherNotice","Nakili maandishi yaliyo kwenye kisanduku kwa mkono.",true)}};
 $("downloadVouchers").onclick=()=>{const blob=new Blob([$("voucherCodes").value+"\n"],{type:"text/plain;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="EAM-WIFI-vocha.txt";a.click();URL.revokeObjectURL(a.href)};
@@ -856,7 +857,7 @@ export default {
         if (!/^[A-Za-z0-9_.@-]{1,64}$/.test(username) || seen.has(username.toUpperCase())) return fail("invalid_or_duplicate_active_username", 400);
         seen.add(username.toUpperCase());
         const clean = value => typeof value === "string" && value.length <= 64 ? value : null;
-        const byteCount = value => { const n = typeof value === "number" ? value : (typeof value === "string" && /^\\d+$/.test(value) ? Number(value) : 0); return Number.isSafeInteger(n) && n >= 0 ? n : 0; };
+        const byteCount = value => { const n = typeof value === "number" ? value : (typeof value === "string" && /^\d+$/.test(value) ? Number(value) : 0); return Number.isSafeInteger(n) && n >= 0 ? n : 0; };
         rows.push({
           router_id: routerId, username, address: clean(item.address), mac_address: clean(item.mac_address),
           login_by: clean(item.login_by), uptime: clean(item.uptime), session_time_left: clean(item.session_time_left),
@@ -1276,7 +1277,7 @@ export default {
       const historyFrom = url.searchParams.get("history_from") || "";
       const historyTo = url.searchParams.get("history_to") || "";
       const historyTimezoneOffset = Number(url.searchParams.get("history_tz_offset") || 0);
-      const validDate = value => !value || (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00.000Z")));
+      const validDate = value => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00.000Z")));
       if (!validDate(historyFrom) || !validDate(historyTo) || (historyFrom && historyTo && historyFrom > historyTo) ||
           !Number.isInteger(historyTimezoneOffset) || Math.abs(historyTimezoneOffset) > 840) return fail("invalid_history_date_range", 400);
       const localDateStartUtc = value => new Date(Date.parse(value + "T00:00:00.000Z") + historyTimezoneOffset * 60000).toISOString();
