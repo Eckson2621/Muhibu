@@ -145,7 +145,8 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   const key=usernameOf(session);
   if(key&&!activeByUsername.has(key))activeByUsername.set(key,session);
  }
- const synced=latestClientVouchers.filter(v=>v.time_mode==="uptime"&&(v.last_router_sync_at||v.source_snapshot_at));
+ // Include both legacy MikroTik imports and newly generated vouchers. Legacy rows may use calendar-time packages, so time_mode must not hide customers who have already used a voucher.
+ const synced=latestClientVouchers.filter(v=>Boolean(v.last_router_sync_at||v.source_snapshot_at));
  const voucherByUsername=new Map(synced.map(v=>[usernameOf(v),v]).filter(([key])=>!!key));
  const online=[...activeByUsername.entries()].map(([key,session])=>{
   const voucher=voucherByUsername.get(key)||latestClientVouchers.find(v=>usernameOf(v)===key)||{};
