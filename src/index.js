@@ -141,7 +141,7 @@ function renderVoucherGroups(vouchers){
    if(v.voucher_type==="legacy"){const remaining=Math.max(0,Number(v.included_seconds||0)-Number(v.used_seconds||0));p.textContent="Imetumika: "+Math.floor(Number(v.used_seconds||0)/60)+" dk · Imebaki: "+Math.floor(remaining/60)+" dk"+(v.is_currently_active?" · Inaendelea kutumika":"")}
    else if(v.time_mode==="uptime"){const used=Number(v.used_seconds||0);const remaining=Math.max(0,Number(v.included_seconds||0)-used);p.textContent="Imetumika: "+Math.floor(used/60)+" dk · Imebaki: "+Math.floor(remaining/60)+" dk"+(v.is_currently_active?" · Inaendelea kutumika":"")+(v.last_router_sync_at?" · Takwimu zimesawazishwa":" · Inasubiri matumizi")}
    else{p.textContent="Kifurushi cha muda wa kalenda"}
-   const st=document.createElement("span");st.className="status";st.textContent=voucherStatusLabel(v.status);
+   const st=document.createElement("span");st.className="status";st.textContent=v.is_currently_active?"INATUMIKA SASA":voucherStatusLabel(v.status);
    const when=document.createElement("p");when.className="muted";when.textContent=new Date(v.created_at).toLocaleString();
    el.append(h,credentials,p,st,when);items.append(el);
   }
