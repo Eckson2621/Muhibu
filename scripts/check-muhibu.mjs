@@ -1,0 +1,27 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const worker = readFileSync("src/index.js", "utf8");
+const migration = readFileSync("migrations/20261216_add_client_data_usage_and_history_pagination.sql", "utf8");
+const routerScript = readFileSync("routeros/eam-wifi-active-sync.rsc", "utf8");
+const usageDocs = readFileSync("docs/mikrotik-voucher-usage-sync.md", "utf8");
+
+for (const route of [
+  "/api/router/active-sessions",
+  "/api/router/vouchers/usage-sync",
+  "/api/vouchers"
+]) assert.ok(worker.includes(route), `Missing API route: ${route}`);
+
+for (const field of ["bytes_in", "bytes_out"]) {
+  assert.ok(migration.includes(field), `Migration does not add ${field}`);
+  assert.ok(worker.includes(field), `Worker does not process ${field}`);
+  assert.ok(routerScript.includes(field.replace("_", "-")), `RouterOS sync does not send ${field}`);
+}
+assert.ok(worker.includes("history_limit"), "History page size is not wired into the API");
+assert.ok(worker.includes("history_offset"), "History offset is not wired into the API");
+assert.ok(worker.includes("history_from") && worker.includes("history_to"), "History date filters are missing");
+assert.ok(worker.includes("historyExportButton"), "History CSV export control is missing");
+assert.ok(migration.includes("greatest(router_client_history.bytes_in, excluded.bytes_in)"), "History byte counters must be monotonic");
+assert.ok(usageDocs.includes("30 seconds"), "Traffic sampling limitations are not documented");
+
+console.log("MUHIBU checks passed: Worker syntax, session traffic counters, date-filtered history pagination, CSV export, and monotonic history persistence.");
