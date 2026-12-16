@@ -17,6 +17,9 @@
 - Calendar-based packages are not treated as uptime packages.
 - The router sends snapshots only for EAM vouchers that are active or have recorded usage.
 
+
+The pairing agent normalizes RouterOS HotSpot user uptime with `:totime` before deciding whether to send a usage record. This treats both `0s` and clock-style zero values such as `00:00:00` as zero, so unused vouchers are not repeatedly submitted as usage. The agent also logs the API's synced and ignored counts after each successful usage batch.
+
 ## Deployment and router update
 
 After the Worker release is deployed, generate a fresh MikroTik pairing script in MUHIBU and install it on the router. Pairing tokens are one-time secrets; do not share the generated script publicly. The scheduler sends usage snapshots every minute.
