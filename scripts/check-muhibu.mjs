@@ -24,6 +24,8 @@ assert.ok(sessionMigration.includes("counter_baseline_set"), "New migration must
 assert.ok(worker.includes("history_limit"), "History page size is not wired into the API");
 assert.ok(worker.includes("history_offset"), "History offset is not wired into the API");
 assert.ok(worker.includes("history_from") && worker.includes("history_to"), "History date filters are missing");
+assert.ok(worker.includes(":local usedTime [:totime $used]"), "RouterOS zero-duration normalization is missing");
+assert.ok(worker.includes("usageResult") && worker.includes("synced_count"), "Usage sync diagnostics are missing");
 assert.ok(worker.includes("historyExportButton"), "History CSV export control is missing");
 assert.ok(migration.includes("greatest(router_client_history.bytes_in, excluded.bytes_in)"), "History byte counters must be monotonic");
 assert.ok(usageDocs.includes("30 seconds"), "Traffic sampling limitations are not documented");
