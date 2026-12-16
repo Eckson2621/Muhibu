@@ -28,10 +28,12 @@
   :local loginBy [/ip hotspot active get $activeId login-by]
   :local uptime [/ip hotspot active get $activeId uptime]
   :local timeLeft [/ip hotspot active get $activeId session-time-left]
+  :local bytesIn [/ip hotspot active get $activeId bytes-in]
+  :local bytesOut [/ip hotspot active get $activeId bytes-out]
   :local server [/ip hotspot active get $activeId server]
   :if (!$first) do={ :set records ($records . ",") }
   :set first false
-  :set records ($records . "{\"username\":\"" . $username . "\",\"address\":\"" . $address . "\",\"mac_address\":\"" . $mac . "\",\"login_by\":\"" . $loginBy . "\",\"uptime\":\"" . $uptime . "\",\"session_time_left\":\"" . $timeLeft . "\",\"server\":\"" . $server . "\"}")
+  :set records ($records . "{\"username\":\"" . $username . "\",\"address\":\"" . $address . "\",\"mac_address\":\"" . $mac . "\",\"login_by\":\"" . $loginBy . "\",\"uptime\":\"" . $uptime . "\",\"session_time_left\":\"" . $timeLeft . "\",\"bytes_in\":" . $bytesIn . ",\"bytes_out\":" . $bytesOut . ",\"server\":\"" . $server . "\"}")
 }
 :local payload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"sessions\":[" . $records . "]}")
 :do {
@@ -71,10 +73,12 @@
     :local loginBy [/ip hotspot active get $activeId login-by]
     :local uptime [/ip hotspot active get $activeId uptime]
     :local timeLeft [/ip hotspot active get $activeId session-time-left]
+    :local bytesIn [/ip hotspot active get $activeId bytes-in]
+    :local bytesOut [/ip hotspot active get $activeId bytes-out]
     :local server [/ip hotspot active get $activeId server]
     :if (!$first) do={ :set records ($records . ",") }
     :set first false
-    :set records ($records . "{\"username\":\"" . $username . "\",\"address\":\"" . $address . "\",\"mac_address\":\"" . $mac . "\",\"login_by\":\"" . $loginBy . "\",\"uptime\":\"" . $uptime . "\",\"session_time_left\":\"" . $timeLeft . "\",\"server\":\"" . $server . "\"}")
+    :set records ($records . "{\"username\":\"" . $username . "\",\"address\":\"" . $address . "\",\"mac_address\":\"" . $mac . "\",\"login_by\":\"" . $loginBy . "\",\"uptime\":\"" . $uptime . "\",\"session_time_left\":\"" . $timeLeft . "\",\"bytes_in\":" . $bytesIn . ",\"bytes_out\":" . $bytesOut . ",\"server\":\"" . $server . "\"}")
   }
   :local payload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"sessions\":[" . $records . "]}")
   :do {
