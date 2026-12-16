@@ -158,7 +158,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   .filter(([key,v])=>!activeByUsername.has(key)&&Number(v.used_seconds||0)>0)
   .map(([,v])=>({...v,is_currently_active:false})):[];
  const summaryItems=syncFresh
-  ?[[online.length,"Vocha Online"],[offline.length,"Vocha Offline"],[online.length+offline.length,"Jumla ya vocha zenye matumizi"]]
+  ?[[online.length,"Idadi ya walio online"],[offline.length,"Idadi ya walio offline"],[online.length+offline.length,"Jumla ya vocha zenye matumizi"]]
   :[["—","Hali haijathibitishwa"],[activeSync?.last_synced_at?new Date(activeSync.last_synced_at).toLocaleString():"Hakuna sync iliyopokelewa","Sync ya mwisho"],[activeSync?.age_seconds!=null?Math.floor(activeSync.age_seconds/60)+" dk":"—","Umri wa taarifa"]];
  for(const [value,label] of summaryItems){
   const box=document.createElement("div");box.className="voucher-stat";const n=document.createElement("strong");n.textContent=value;const t=document.createElement("span");t.textContent=label;box.append(n,t);summary.append(box);
@@ -189,8 +189,8 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   list.append(section);
  };
  if(syncFresh){
-  makeSection("Wateja wanaotumia sasa",online,true);
-  makeSection("Wateja walio Offline",offline,false);
+  makeSection("Wateja Online",online,true);
+  makeSection("Wateja Offline",offline,false);
  }else{
   const stale=document.createElement("section");stale.className="voucher-group";
   const title=document.createElement("h3");title.textContent="HALI YA SASA HAijathibitishwa";stale.append(title);
