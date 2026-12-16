@@ -152,11 +152,25 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   const voucher=voucherByUsername.get(key)||latestClientVouchers.find(v=>usernameOf(v)===key)||{};
   return {...voucher,router_username:session.username,is_currently_active:true,active_session:session};
  });
- // Do not turn each disconnected session into a separate OFFLINE client card.
- // Show one OFFLINE card per synced voucher, and never if that voucher is active now.
- const offline=syncFresh?[...voucherByUsername.entries()]
-  .filter(([key,v])=>!activeByUsername.has(key)&&Number(v.used_seconds||0)>0)
-  .map(([,v])=>({...v,is_currently_active:false})):[];
+ // Build one OFFLINE entry per username from both synced voucher records and
+ // disconnected MikroTik history. History is authoritative proof of past use;
+ // it must not disappear merely because a voucher row lacks a sync timestamp.
+ const historyByUsername=new Map();
+ for(const session of latestClientHistory){
+  const key=usernameOf(session);
+  if(!key||!session.disconnected_at||activeByUsername.has(key))continue;
+  const previous=historyByUsername.get(key);
+  if(!previous||new Date(session.disconnected_at)>new Date(previous.disconnected_at))historyByUsername.set(key,session);
+ }
+ const offline=syncFresh?[...new Set([...voucherByUsername.keys(),...historyByUsername.keys()])]
+  .filter(key=>!activeByUsername.has(key))
+  .map(key=>{
+   const voucher=voucherByUsername.get(key)||latestClientVouchers.find(v=>usernameOf(v)===key)||{};
+   const history=historyByUsername.get(key)||null;
+   return {...voucher,router_username:voucher.router_username||voucher.username||history?.username||key,
+    used_seconds:Number(voucher.used_seconds||0),is_currently_active:false,last_history_session:history};
+  })
+  .filter(v=>Number(v.used_seconds||0)>0||Boolean(v.last_history_session)):[];
  // Online and offline totals are shown in their section headings below; keep only the overall usage total here to avoid repeating each function title.
  const summaryItems=syncFresh
   ?[[online.length+offline.length,"Jumla ya vocha zenye matumizi"]]
@@ -179,9 +193,10 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
    const included=Number(v.included_seconds||0),used=Math.min(included,Number(v.used_seconds||0)),remaining=Math.max(0,included-used);
    const details=document.createElement("p");details.className="muted";
    const session=v.active_session||null;
-   details.textContent=(v.amount_tzs?"Kifurushi: TSh "+Number(v.amount_tzs).toLocaleString("en-US")+" · ":"")+(v.included_seconds?"Imetumika: "+formatDuration(used)+" · Imebaki: "+formatDuration(remaining):"Session: "+(session?.uptime||""));
+   const history=v.last_history_session||null;
+   details.textContent=(v.amount_tzs?"Kifurushi: TSh "+Number(v.amount_tzs).toLocaleString("en-US")+" · ":"")+(v.included_seconds?"Imetumika: "+formatDuration(used)+" · Imebaki: "+formatDuration(remaining):history?"Matumizi ya mwisho: "+new Date(history.connected_at).toLocaleString()+" – "+new Date(history.disconnected_at).toLocaleString():"Session: "+(session?.uptime||""));
    const sync=document.createElement("p");sync.className="muted";
-   sync.textContent=isOnline?"IP: "+(session?.address||"—")+" · MAC: "+(session?.mac_address||"—")+" · Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):"Hali: haipo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
+   sync.textContent=isOnline?"IP: "+(session?.address||"—")+" · MAC: "+(session?.mac_address||"—")+" · Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):history?"Hali: OFFLINE · IP ya mwisho: "+(history.address||"—")+" · MAC: "+(history.mac_address||"—")+" · Login: "+(history.login_by||"—")+" · Alitoka: "+new Date(history.disconnected_at).toLocaleString():"Hali: haipo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
    const bar=document.createElement("div");bar.style.cssText="height:7px;background:#29495a;border-radius:20px;overflow:hidden;margin-top:10px";
    const fill=document.createElement("div");fill.style.cssText="height:7px;background:"+(isOnline?"#16b8a8":"#d5a84a")+";width:"+(included?Math.min(100,used/included*100):0)+"%";bar.append(fill);
    card.append(head,details,sync,bar);wrap.append(card);
