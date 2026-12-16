@@ -189,7 +189,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   list.append(section);
  };
  if(syncFresh){
-  makeSection("Wateja waliopo Online",online,true);
+  makeSection("Wateja wanaotumia sasa",online,true);
   makeSection("Wateja walio Offline",offline,false);
  }else{
   const stale=document.createElement("section");stale.className="voucher-group";
