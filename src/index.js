@@ -299,7 +299,7 @@ async function loadVouchers(){
   let d=null;
   for(let attempt=1;attempt<=3;attempt++){
    try{
-    const historyParams=new URLSearchParams({router_id:routerId,history_limit:"500",history_offset:String(historyPageOffset)});
+    const historyParams=new URLSearchParams({router_id:routerId,history_limit:"500",history_offset:String(historyPageOffset),history_tz_offset:String(new Date().getTimezoneOffset())});
      if($("historyFrom").value)historyParams.set("history_from",$("historyFrom").value);
      if($("historyTo").value)historyParams.set("history_to",$("historyTo").value);
      d=await api("/api/vouchers?"+historyParams.toString());
@@ -1275,10 +1275,13 @@ export default {
       const historyOffset = Number.isInteger(historyOffsetInput) && historyOffsetInput >= 0 && historyOffsetInput <= 1000000 ? historyOffsetInput : 0;
       const historyFrom = url.searchParams.get("history_from") || "";
       const historyTo = url.searchParams.get("history_to") || "";
+      const historyTimezoneOffset = Number(url.searchParams.get("history_tz_offset") || 0);
       const validDate = value => !value || (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00.000Z")));
-      if (!validDate(historyFrom) || !validDate(historyTo) || (historyFrom && historyTo && historyFrom > historyTo)) return fail("invalid_history_date_range", 400);
-      const historyDateFilter = (historyFrom ? "&connected_at=gte." + encodeURIComponent(historyFrom + "T00:00:00.000Z") : "") +
-        (historyTo ? "&connected_at=lt." + encodeURIComponent(new Date(Date.parse(historyTo + "T00:00:00.000Z") + 86400000).toISOString()) : "");
+      if (!validDate(historyFrom) || !validDate(historyTo) || (historyFrom && historyTo && historyFrom > historyTo) ||
+          !Number.isInteger(historyTimezoneOffset) || Math.abs(historyTimezoneOffset) > 840) return fail("invalid_history_date_range", 400);
+      const localDateStartUtc = value => new Date(Date.parse(value + "T00:00:00.000Z") + historyTimezoneOffset * 60000).toISOString();
+      const historyDateFilter = (historyFrom ? "&connected_at=gte." + encodeURIComponent(localDateStartUtc(historyFrom)) : "") +
+        (historyTo ? "&connected_at=lt." + encodeURIComponent(new Date(Date.parse(localDateStartUtc(historyTo)) + 86400000).toISOString()) : "");
       const historyResponse = await supabaseRequest(env, "/rest/v1/router_client_history?select=id,username,address,mac_address,login_by,server,bytes_in,bytes_out,connected_at,last_seen_at,disconnected_at&router_id=eq." + encodeURIComponent(routerId) + "&order=connected_at.desc&limit=" + encodeURIComponent(String(historyLimit + 1)) + "&offset=" + encodeURIComponent(String(historyOffset)) + historyDateFilter);
       if (!historyResponse.ok) return fail("client_history_unavailable", 502);
       const commandResponse = await supabaseRequest(env, "/rest/v1/router_commands?select=payload,status,created_at,acknowledged_at&router_id=eq." + encodeURIComponent(routerId) + "&command_type=eq.voucher_upsert&order=created_at.desc&limit=1000");
