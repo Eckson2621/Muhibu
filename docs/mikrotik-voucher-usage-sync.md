@@ -35,7 +35,7 @@ Then refresh the MUHIBU voucher list and compare used and remaining time. A succ
 
 ## Client traffic and durable usage history
 
-The active-session sync also sends RouterOS `bytes-in` and `bytes-out` counters. MUHIBU stores these as `bytes_in` and `bytes_out` on both the live active-session row and the durable session-history row. The history RPC keeps the highest observed counters for an open session, so a delayed or repeated snapshot cannot lower the stored traffic totals.
+The active-session sync also sends RouterOS `bytes-in` (client upload) and `bytes-out` (client download) counters. MUHIBU stores these as `bytes_in` and `bytes_out` on both the live active-session row and the durable session-history row. The dashboard maps `bytes_out` to Download and `bytes_in` to Upload, following MikroTik's documented direction. The history RPC keeps the highest observed counters for an open session, so a delayed or repeated snapshot cannot lower the stored traffic totals.
 
 The dashboard's **Wateja na Matumizi** section displays Download and Upload totals for active clients. The history panel supports local-date filtering, loads records in pages of up to 500, and exports the records currently loaded in the browser to CSV. Selecting another page or refreshing starts from the first page unless the user explicitly requests the next page.
 
