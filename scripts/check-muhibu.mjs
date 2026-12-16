@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const worker = readFileSync("src/index.js", "utf8");
 const migration = readFileSync("migrations/20261216_add_client_data_usage_and_history_pagination.sql", "utf8");
+const sessionMigration = readFileSync("migrations/20261216_fix_routeros_session_counter_baselines.sql", "utf8");
 const routerScript = readFileSync("routeros/eam-wifi-active-sync.rsc", "utf8");
 const usageDocs = readFileSync("docs/mikrotik-voucher-usage-sync.md", "utf8");
 
@@ -19,7 +20,7 @@ for (const field of ["bytes_in", "bytes_out"]) {
 }
 assert.ok(routerScript.includes("/ip hotspot user get"), "Traffic counters must be read from the HotSpot user record");
 assert.ok(!routerScript.includes("/ip hotspot active get $activeId bytes-in"), "Do not read byte counters from the active-session menu");
-assert.ok(migration.includes("counter_baseline_set"), "New migration must establish a per-session counter baseline");
+assert.ok(sessionMigration.includes("counter_baseline_set"), "New migration must establish a per-session counter baseline");
 assert.ok(worker.includes("history_limit"), "History page size is not wired into the API");
 assert.ok(worker.includes("history_offset"), "History offset is not wired into the API");
 assert.ok(worker.includes("history_from") && worker.includes("history_to"), "History date filters are missing");
