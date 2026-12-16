@@ -277,22 +277,52 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
  list.append(historySection);
 }
 function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return h>0?h+" saa "+m+" dk":m+" dk";}
-let voucherLoadInProgress=false;
+let voucherLoadInProgress=false,voucherLoadQueued=false,lastSuccessfulVoucherRouterId="";
+const waitForVoucherRetry=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function loadVouchers(){
  const routerId=$("voucherFilter").value;
- if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kuona wateja.";return}
- if(voucherLoadInProgress)return;
+ if(!routerId){$("voucherSummary").innerHTML="";$("voucherList").textContent="Chagua router kuona vocha.";$("clientStatusSummary").innerHTML="";$("clientStatusList").textContent="Chagua router kuona wateja.";lastSuccessfulVoucherRouterId="";return}
+ if(voucherLoadInProgress){voucherLoadQueued=true;return}
  voucherLoadInProgress=true;
  const refreshButton=$("clientRefreshButton"),refreshLabel=$("clientRefreshLabel");
  if(refreshButton){refreshButton.disabled=true;refreshButton.textContent="Inasasisha…"}
+ let lastError=null,loaded=false;
  try{
-  if(!voucherPackageCatalog.length){const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}
-  const d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));
+  if(!voucherPackageCatalog.length){
+   try{const packages=await api("/api/packages");voucherPackageCatalog=packages.packages||[]}
+   catch(packageError){console.warn("MUHIBU package labels temporarily unavailable:",packageError)}
+  }
+  let d=null;
+  for(let attempt=1;attempt<=3;attempt++){
+   try{
+    d=await api("/api/vouchers?router_id="+encodeURIComponent(routerId));
+    loaded=true;break;
+   }catch(error){
+    lastError=error;
+    if(attempt<3)await waitForVoucherRetry(attempt*700);
+   }
+  }
+  if(!loaded)throw(lastError||new Error("Imeshindikana kupata taarifa za router."));
+  if($("voucherFilter").value!==routerId){voucherLoadQueued=true;return}
   renderVoucherGroups(d.vouchers||[]);
   renderClientStatus(d.vouchers||[],d.active_sessions||[],d.client_history||[],d.active_sync||{state:"stale"});
+  lastSuccessfulVoucherRouterId=routerId;
   if(refreshLabel)refreshLabel.textContent="Imesasishwa: "+new Date().toLocaleTimeString();
- }catch(e){$("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";$("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja.";if(refreshLabel)refreshLabel.textContent="Usasishaji umeshindwa"}
- finally{voucherLoadInProgress=false;if(refreshButton){refreshButton.disabled=false;refreshButton.textContent="Sasisha sasa"}}
+ }catch(e){
+  console.warn("MUHIBU voucher/client refresh failed after retries:",e);
+  const hasCurrentData=lastSuccessfulVoucherRouterId===routerId;
+  if(!hasCurrentData){
+   $("voucherList").textContent=e.message||"Imeshindikana kupakia vocha.";
+   $("clientStatusList").textContent=e.message||"Imeshindikana kupakia taarifa za wateja.";
+  }
+  if(refreshLabel)refreshLabel.textContent=hasCurrentData
+   ?"Mtandao umesuasua — taarifa za mwisho zimehifadhiwa"
+   :"Usasishaji umeshindwa — jaribu tena";
+ }finally{
+  voucherLoadInProgress=false;
+  if(refreshButton){refreshButton.disabled=false;refreshButton.textContent="Sasisha sasa"}
+  if(voucherLoadQueued){voucherLoadQueued=false;if($("voucherFilter").value)setTimeout(()=>loadVouchers(),0)}
+ }
 }
 $("clientStatusSearch").addEventListener("input",()=>renderClientStatus(latestClientVouchers,latestClientSessions,latestClientHistory,latestClientSync));
 $("clientRefreshButton").addEventListener("click",loadVouchers);
