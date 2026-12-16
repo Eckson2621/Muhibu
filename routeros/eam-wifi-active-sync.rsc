@@ -28,8 +28,10 @@
   :local loginBy [/ip hotspot active get $activeId login-by]
   :local uptime [/ip hotspot active get $activeId uptime]
   :local timeLeft [/ip hotspot active get $activeId session-time-left]
-  :local bytesIn [/ip hotspot active get $activeId bytes-in]
-  :local bytesOut [/ip hotspot active get $activeId bytes-out]
+  :local userIds [/ip hotspot user find where name=$username]
+  :local bytesIn 0
+  :local bytesOut 0
+  :if ([:len $userIds] > 0) do={ :set bytesIn [/ip hotspot user get [:pick $userIds 0] bytes-in]; :set bytesOut [/ip hotspot user get [:pick $userIds 0] bytes-out] }
   :local server [/ip hotspot active get $activeId server]
   :if (!$first) do={ :set records ($records . ",") }
   :set first false
@@ -73,8 +75,10 @@
     :local loginBy [/ip hotspot active get $activeId login-by]
     :local uptime [/ip hotspot active get $activeId uptime]
     :local timeLeft [/ip hotspot active get $activeId session-time-left]
-    :local bytesIn [/ip hotspot active get $activeId bytes-in]
-    :local bytesOut [/ip hotspot active get $activeId bytes-out]
+    :local userIds [/ip hotspot user find where name=$username]
+    :local bytesIn 0
+    :local bytesOut 0
+    :if ([:len $userIds] > 0) do={ :set bytesIn [/ip hotspot user get [:pick $userIds 0] bytes-in]; :set bytesOut [/ip hotspot user get [:pick $userIds 0] bytes-out] }
     :local server [/ip hotspot active get $activeId server]
     :if (!$first) do={ :set records ($records . ",") }
     :set first false
