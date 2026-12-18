@@ -735,8 +735,7 @@ export default {
         "      :log info (\"MUHIBU usage sync: \" . ($usageResult->\"synced_count\") . \" saved; \" . ($usageResult->\"ignored_count\") . \" ignored\")",
         "    } else={ :log warning \"MUHIBU usage sync returned an error\" }",
         "  } on-error={ :log warning \"MUHIBU voucher usage sync failed\" }",
-        "}"
-      ];
+        "}",
         ":local activeRecords \"\"",
         ":local activeFirst true",
         ":foreach activeId in=[/ip hotspot active find] do={",
@@ -756,7 +755,7 @@ export default {
         "  }",
         "}",
         ":if ([:len $activeRecords] > 0) do={",
-        "  :local activePayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"sessions\\\":[\" . $activeRecords . "]}\")",
+        "  :local activePayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"sessions\\\":[\" . $activeRecords . \"]}\")",
         "  :do {",
         "    :local activeResponse [/tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/active-sessions\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$activePayload check-certificate=yes output=user as-value]",
         "    :local activeData ($activeResponse->\"data\")",
@@ -764,6 +763,7 @@ export default {
         "    :if (($activeResult->\"ok\") = true) do={ :log info (\"MUHIBU active sessions: \" . ($activeResult->\"active_count\") . \" saved\") } else={ :log warning \"MUHIBU active session sync returned an error\" }",
         "  } on-error={ :log warning \"MUHIBU active session sync failed\" }",
         "}"
+      ];
       const agentLines = [
         ":local routerId \"" + routerId + "\"",
         ":local token \"" + token + "\"",
