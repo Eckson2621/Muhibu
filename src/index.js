@@ -78,7 +78,7 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 </div>
 <div class="panel" id="clientStatusPanel">
 <header class="row"><h2 class="section">Wateja na Matumizi</h2><div class="actions"><span class="status" id="clientRefreshLabel">Husasishwa kila sekunde 30</span><button id="clientRefreshButton" class="secondary" type="button">Sasisha sasa</button></div></header>
-<p class="muted">Hali ya sasa hutoka MikroTik. Historia huonyesha vipindi vya matumizi vilivyopita.</p>
+<p class="muted">Hali ya sasa hutoka MikroTik. Kwa vifurushi vya uptime, muda hupungua mteja akiwa ONLINE pekee; akiwa OFFLINE muda husimama. RouterOS ndiyo chanzo cha muda uliobaki.</p>
 <div class="field"><label for="clientStatusSearch">Tafuta vocha</label><input id="clientStatusSearch" type="search" placeholder="Andika username au mwisho wa vocha"></div>
 <div class="grid"><div class="field"><label for="historyFrom">Historia kuanzia</label><input id="historyFrom" type="date"></div><div class="field"><label for="historyTo">Historia hadi</label><input id="historyTo" type="date"></div></div>
 <div class="actions"><button id="historyFilterButton" class="secondary" type="button">Chuja historia</button><button id="historyNextButton" class="secondary" type="button" hidden>Historia inayofuata</button><button id="historyExportButton" class="secondary" type="button">Pakua historia CSV</button></div>
@@ -141,7 +141,7 @@ function renderVoucherGroups(vouchers){
     const unavailable=document.createElement("p");unavailable.className="muted";unavailable.textContent="Namba kamili haikuhifadhiwa kwa vocha hii ya zamani.";credentials.append(unavailable);
    }
    const p=document.createElement("p");p.className="muted";
-   if(v.voucher_type==="legacy"){const remaining=Math.max(0,Number(v.included_seconds||0)-Number(v.used_seconds||0));p.textContent="Imetumika: "+Math.floor(Number(v.used_seconds||0)/60)+" dk · Imebaki: "+Math.floor(remaining/60)+" dk"+(v.is_currently_active?" · Inaendelea kutumika":"")}
+    if(v.voucher_type==="legacy"||v.time_mode==="uptime"){const included=Number(v.included_seconds||0),storedUsed=Math.min(included,Number(v.used_seconds||0));const routerLeft=v.is_currently_active?parseRouterDurationSeconds(v.active_session?.session_time_left):null;const remaining=routerLeft===null?Math.max(0,included-storedUsed):Math.min(included,routerLeft);const used=routerLeft===null?storedUsed:Math.max(0,included-remaining);p.textContent="Imetumika: "+formatDurationClock(used)+" · Imebaki: "+formatDurationClock(remaining)+(v.is_currently_active?" · Inaendelea kutumika":" · Muda umesimama ikiwa offline")+(v.last_router_sync_at?" · Takwimu zimesawazishwa":" · Inasubiri matumizi")}
    else if(v.time_mode==="uptime"){const used=Number(v.used_seconds||0);const remaining=Math.max(0,Number(v.included_seconds||0)-used);p.textContent="Imetumika: "+Math.floor(used/60)+" dk · Imebaki: "+Math.floor(remaining/60)+" dk"+(v.is_currently_active?" · Inaendelea kutumika":"")+(v.last_router_sync_at?" · Takwimu zimesawazishwa":" · Inasubiri matumizi")}
    else{p.textContent="Kifurushi cha muda wa kalenda"}
    const st=document.createElement("span");st.className="status";st.textContent=v.is_currently_active?"INATUMIKA SASA":voucherStatusLabel(v.status);
@@ -215,11 +215,11 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
    const head=document.createElement("header");head.className="row";
    const name=document.createElement("h3");name.textContent=username;
    const badge=document.createElement("span");badge.className="status";badge.textContent=isOnline?"ONLINE":"OFFLINE";head.append(name,badge);
-   const included=Number(v.included_seconds||0),used=Math.min(included,Number(v.used_seconds||0)),remaining=Math.max(0,included-used);
+    const included=Number(v.included_seconds||0),storedUsed=Math.min(included,Number(v.used_seconds||0));
    const details=document.createElement("p");details.className="muted";
    const session=v.active_session||null;
    const history=v.last_history_session||null;
-   details.textContent=(v.amount_tzs?"Kifurushi: TSh "+Number(v.amount_tzs).toLocaleString("en-US")+" · ":"")+(v.included_seconds?"Imetumika: "+formatDuration(used)+" · Imebaki: "+formatDuration(remaining):history?"Matumizi ya mwisho: "+new Date(history.connected_at).toLocaleString()+" – "+new Date(history.disconnected_at).toLocaleString():"Session: "+(session?.uptime||""));
+    const routerRemaining=isOnline?parseRouterDurationSeconds(session?.session_time_left):null;const remaining=routerRemaining===null?Math.max(0,included-storedUsed):Math.min(included,routerRemaining);const used=routerRemaining===null?storedUsed:Math.max(0,included-remaining);details.textContent=(v.amount_tzs?"Kifurushi: TSh "+Number(v.amount_tzs).toLocaleString("en-US")+" · ":"")+(v.included_seconds?"Imetumika: "+formatDurationClock(used)+" · Imebaki: "+formatDurationClock(remaining):history?"Matumizi ya mwisho: "+new Date(history.connected_at).toLocaleString()+" – "+new Date(history.disconnected_at).toLocaleString():"Session: "+(session?.uptime||""));
    const sync=document.createElement("p");sync.className="muted";
    sync.textContent=isOnline?"IP: "+(session?.address||"—")+" · MAC: "+(session?.mac_address||"—")+" · Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Download: "+formatBytes(session?.bytes_out||0)+" · Upload: "+formatBytes(session?.bytes_in||0)+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):history?"Hali: OFFLINE · IP ya mwisho: "+(history.address||"—")+" · MAC: "+(history.mac_address||"—")+" · Login: "+(history.login_by||"—")+" · Alitoka: "+new Date(history.disconnected_at).toLocaleString():"Hali: haipo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
    const bar=document.createElement("div");bar.style.cssText="height:7px;background:#29495a;border-radius:20px;overflow:hidden;margin-top:10px";
@@ -279,7 +279,9 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
  }
  list.append(historySection);
 }
-function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return h>0?h+" saa "+m+" dk":m+" dk";}
+function parseRouterDurationSeconds(value){if(typeof value==="number"&&Number.isFinite(value)&&value>=0)return Math.floor(value);if(typeof value!=="string"||!value.trim())return null;const raw=value.trim().toLowerCase();if(/^\d+:\d{2}:\d{2}$/.test(raw)){const p=raw.split(":").map(Number);return p[0]*3600+p[1]*60+p[2]}let total=0,matched="";const re=/(\d+(?:\.\d+)?)(w|d|h|m|s)/g;let part;while((part=re.exec(raw))!==null){matched+=part[0];const n=Number(part[1]);total+=n*(part[2]==="w"?604800:part[2]==="d"?86400:part[2]==="h"?3600:part[2]==="m"?60:1)}return matched===raw&&Number.isSafeInteger(Math.floor(total))&&total>=0?Math.floor(total):null}
+function formatDurationClock(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60),s=seconds%60;return [h,m,s].map(n=>String(n).padStart(2,"0")).join(":")}
+function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60);return h>0?h+" saa "+m+" dk":m+" dk"}
 function formatBytes(value){const bytes=Math.max(0,Number(value)||0);if(bytes<1024)return bytes+" B";const units=["KB","MB","GB","TB"];let n=bytes/1024,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toFixed(n>=100?0:n>=10?1:2)+" "+units[i];}
 let voucherLoadInProgress=false,voucherLoadQueued=false,lastSuccessfulVoucherRouterId="",historyPageOffset=0,historyHasMore=false,historyPageRows=[];
 const waitForVoucherRetry=ms=>new Promise(resolve=>setTimeout(resolve,ms));
