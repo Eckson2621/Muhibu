@@ -29,5 +29,12 @@ assert.ok(worker.includes("usageResult") && worker.includes("synced_count"), "Us
 assert.ok(worker.includes("historyExportButton"), "History CSV export control is missing");
 assert.ok(migration.includes("greatest(router_client_history.bytes_in, excluded.bytes_in)"), "History byte counters must be monotonic");
 assert.ok(usageDocs.includes("30 seconds"), "Traffic sampling limitations are not documented");
+assert.ok(worker.includes("function parseRouterDurationSeconds(value)"), "RouterOS duration parser is missing");
+assert.ok(worker.includes("parseRouterDurationSeconds(v.active_session?.session_time_left)"), "Voucher cards must use the live RouterOS remaining time while online");
+assert.ok(worker.includes("parseRouterDurationSeconds(session?.session_time_left)"), "Client status must use the live RouterOS remaining time while online");
+assert.ok(worker.includes("Muda umesimama ikiwa offline"), "Offline pause state must be visible to the operator");
+assert.ok(worker.includes("RouterOS ndiyo chanzo cha muda uliobaki"), "The UI must explain RouterOS as the authoritative timer");
+assert.ok(worker.includes("limit-uptime=$limitText"), "New RouterOS vouchers must enforce their uptime quota on the router");
+
 
 console.log("MUHIBU checks passed: Worker syntax, session traffic counters, date-filtered history pagination, CSV export, and monotonic history persistence.");
