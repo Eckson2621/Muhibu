@@ -45,3 +45,12 @@ The dashboard's **Wateja na Matumizi** section displays Download and Upload tota
 To enable traffic counters, apply migration `20261216_add_client_data_usage_and_history_pagination.sql`, deploy the Worker code, then install the updated `routeros/eam-wifi-active-sync.rsc` script on the paired router. The script reads the existing token from `eam-wifi-heartbeat`; it does not change Hotspot users, sessions, profiles, or portal files.
 
 Traffic totals are RouterOS counters sampled every 30 seconds. They are useful for operational monitoring and session history, but the final interval immediately before a disconnect may not be captured if the client disconnects between snapshots.
+
+
+## Pause and resume for uptime vouchers
+
+For packages with `time_mode=uptime`, MUHIBU provisions the HotSpot user with RouterOS `limit-uptime` equal to the package quota. RouterOS counts cumulative HotSpot user uptime, not calendar time, so the quota naturally pauses whenever the client has no active HotSpot session and resumes on the next successful login. The router remains the enforcement authority; the dashboard never grants extra time.
+
+While a client is online, the dashboard displays the current `session-time-left` reported by `/ip hotspot active`, refreshed with the active-session snapshot. When offline, it displays the last synchronized cumulative usage and does not run a browser-side countdown. The next usage heartbeat reconciles the final RouterOS uptime after a disconnect. This keeps the displayed timer aligned with the router and avoids consuming time during offline periods.
+
+This behavior applies to uptime-based vouchers. Calendar-based packages retain their calendar validity rules.
