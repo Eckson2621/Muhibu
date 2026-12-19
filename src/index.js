@@ -627,9 +627,11 @@ export default {
       return json({ ok: true, request: { package_id: rows[0].package_id, payment_phone: rows[0].payment_phone, status: rows[0].status, created_at: rows[0].created_at } }, 201);
     }
 
-    if (request.method === "GET" && url.pathname === "/api/portal/request") {
-      const routerId = url.searchParams.get("router_id") || "";
-      const requestToken = (url.searchParams.get("request_token") || "").toLowerCase();
+    if (request.method === "POST" && url.pathname === "/api/portal/request/restore") {
+      let body;
+      try { body = await readJson(request, 2048); } catch (error) { return fail(error.message, 400); }
+      const routerId = typeof body.router_id === "string" ? body.router_id : "";
+      const requestToken = typeof body.request_token === "string" ? body.request_token.toLowerCase() : "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) ||
           !/^[0-9a-f]{64}$/.test(requestToken)) return fail("invalid_portal_request", 400);
       const requestHash = await sha256Hex(requestToken);
