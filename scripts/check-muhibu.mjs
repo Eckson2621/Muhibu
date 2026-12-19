@@ -9,12 +9,15 @@ const usageDocs = readFileSync("docs/mikrotik-voucher-usage-sync.md", "utf8");
 const portal = readFileSync("hotspot/login.html", "utf8");
 const dormantMigration = readFileSync("migrations/20261219_add_portal_requests_and_dormant_expiry.sql", "utf8");
 const wrangler = readFileSync("wrangler.toml", "utf8");
+const sessionMigration = readFileSync("migrations/20261219_sync_router_sessions_to_voucher_sessions.sql", "utf8");
+const statusPage = readFileSync("hotspot/status.html", "utf8");
 
 for (const route of [
   "/api/router/active-sessions",
   "/api/router/vouchers/usage-sync",
   "/api/vouchers",
   "/api/portal/request",
+  "/api/portal/request/restore",
   "/api/portal/requests"
 ]) assert.ok(worker.includes(route), `Missing API route: ${route}`);
 
@@ -52,6 +55,10 @@ assert.ok(portal.includes("localStorage") && portal.includes("/api/portal/reques
 for (const match of portal.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Captive portal inline JavaScript must parse"); }
 assert.ok(worker.includes("eam_expire_dormant_vouchers") && worker.includes("async scheduled"), "Worker must schedule dormant voucher expiry");
 assert.ok(dormantMigration.includes("interval '72 hours'") && dormantMigration.includes("active_sync_at >= v_now - interval '2 minutes'"), "Dormant expiry must use 72 hours and fresh router snapshots");
+assert.ok(sessionMigration.includes("status = 'paused'") && sessionMigration.includes("disconnected_at = v_now"), "RouterOS snapshots must pause sessions and stamp the actual disconnect");
+assert.ok(sessionMigration.includes("session_paused") && sessionMigration.includes("router_active_sessions"), "Same-device reconnect must wait for an authoritative active router snapshot");
+assert.ok(statusPage.includes('d.error==="session_paused"') && statusPage.includes('d.error==="session_timed_out"'), "Status page must retry transient router-confirmed session pauses");
+for (const match of statusPage.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Status page inline JavaScript must parse"); }
 assert.ok(dormantMigration.includes("'voucher_disable'"), "Dormant expiry must queue MikroTik voucher disable commands");
 assert.ok(wrangler.includes('crons = ["*/5 * * * *"]'), "Cloudflare cron must run the dormant-expiry job");
 assert.ok(worker.includes("setupDashboardTabs") && worker.includes("dashboardNav"), "Dashboard sections must use compact tab navigation");
