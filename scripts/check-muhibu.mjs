@@ -54,6 +54,7 @@ assert.ok(portal.includes("paymentPhoneForm") && portal.includes("Cash mkononi")
 assert.ok(portal.includes("localStorage") && portal.includes("/api/portal/request"), "Portal must save and restore mobile-payment progress");
 for (const match of portal.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Captive portal inline JavaScript must parse"); }
 assert.ok(worker.includes("eam_expire_dormant_vouchers") && worker.includes("async scheduled"), "Worker must schedule dormant voucher expiry");
+assert.ok(!worker.includes(":if ([:len $activeRecords] > 0) do={"), "Generated RouterOS script must send empty active snapshots so disconnects are recorded");
 assert.ok(dormantMigration.includes("interval '72 hours'") && dormantMigration.includes("active_sync_at >= v_now - interval '2 minutes'"), "Dormant expiry must use 72 hours and fresh router snapshots");
 assert.ok(sessionMigration.includes("status = 'paused'") && sessionMigration.includes("disconnected_at = v_now"), "RouterOS snapshots must pause sessions and stamp the actual disconnect");
 assert.ok(sessionMigration.includes("session_paused") && sessionMigration.includes("router_active_sessions"), "Same-device reconnect must wait for an authoritative active router snapshot");
