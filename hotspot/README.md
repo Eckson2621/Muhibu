@@ -46,10 +46,15 @@ The EAM-WIFI dashboard now validates the longer command-sync script and shows **
 - Cash customers go directly to voucher entry without mobile-payment instructions or a phone-number form.
 - The portal restores a saved mobile-payment request when the same browser storage remains available. Clearing browser site data removes the local recovery token.
 - Expired vouchers display **Vocha hii imeisha muda.** and offer a route back to package selection.
-- Cloudflare Worker deploy does not upload this HTML to MikroTik. Back up the Hotspot directory and upload the updated portal files manually before customer rollout.
+- Cloudflare Worker deploy does not upload these files to MikroTik. Back up the Hotspot directory, then manually replace `login.html` and `status.html` in the router's Hotspot directory. Keep `eam-config.js`, `md5.js`, and the other existing assets unless a separate change explicitly says otherwise.
 
 
 ## RouterOS disconnect detection
 - The paired heartbeat sends an active-session snapshot every minute even when the active-user list is empty. This empty snapshot is required to stamp a voucher's disconnect time after a customer leaves without pressing Logout.
 - The separate active-sync script also posts the full active list every 30 seconds. The database pauses matching voucher sessions only from an authenticated, fresh RouterOS snapshot; a returning same-device session resumes after RouterOS confirms the user is active again.
 - After changing the generated heartbeat, refresh the pairing script on MikroTik so the router sends empty snapshots too.
+
+
+## Router update without rotating the pairing token
+- If the router's active-sync scheduler is missing or old, import `routeros/eam-wifi-active-sync.rsc`. It reads the existing token from `eam-wifi-heartbeat`, sends the complete active-user list every 30 seconds including an empty list, and does not rotate the pairing token.
+- The Worker now reads new voucher usage from `voucher_sessions` and matches usernames using `voucher_code`, so the new unhyphenated code format remains visible even before the older usage-sync script is refreshed.
