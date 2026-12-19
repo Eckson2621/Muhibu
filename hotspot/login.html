@@ -104,11 +104,44 @@ label{display:block;font-size:13px;color:var(--muted);margin:0 0 8px}.code{width
  function setVisible(which){packagePanel.classList.toggle("hidden",which!=="packages");choicePanel.classList.toggle("hidden",which!=="choice");mobilePanel.classList.toggle("hidden",which!=="mobile");voucherPanel.classList.toggle("hidden",which!=="voucher")}
  function packageDuration(p){return p.time_mode==="calendar"?p.validity_seconds:p.included_seconds}function packageSummary(p){return (p.name||p.code||"Kifurushi")+" · TSh "+Number(p.price_tzs||0).toLocaleString("en-US")+" · "+formatTime(packageDuration(p))}
  function choosePackage(p){selectedPackage=p;clearNotice();document.getElementById("selectedPackageSummary").textContent=packageSummary(p);setVisible("choice")}
- function showVoucher(mode,phone){setVisible("voucher");document.getElementById("apiError").style.display="none";document.getElementById("buyAnotherVoucher").classList.add("hidden");document.getElementById("waitingNotice").textContent=mode==="mobile"?"Taarifa za ombi lako zimehifadhiwa. Subiri malipo yahakikiwe; utatumiwa vocha kwa SMS au WhatsApp. Ukiipokea, iingize hapa. Namba ya mawasiliano: "+phone:"Umechagua Cash mkononi. Baada ya kulipa na kupewa vocha, iingize hapa.";document.getElementById("voucher").focus()}
+ function showVoucher(mode,phone,status){setVisible("voucher");document.getElementById("apiError").style.display="none";document.getElementById("buyAnotherVoucher").classList.add("hidden");document.getElementById("waitingNotice").textContent=mode==="mobile"?(status==="fulfilled"?"Malipo yako yamehakikiwa. Vocha imetumwa kwa SMS au WhatsApp. Ingiza vocha hapa. Namba ya mawasiliano: "+phone:"Taarifa za ombi lako zimehifadhiwa. Subiri malipo yahakikiwe; utatumiwa vocha kwa SMS au WhatsApp. Ukiipokea, iingize hapa. Namba ya mawasiliano: "+phone):"Umechagua Cash mkononi. Baada ya kulipa na kupewa vocha, iingize hapa.";document.getElementById("voucher").focus()}
  function renderPackages(){packagesBox.innerHTML="";if(!packages.length){packagesBox.textContent="Vifurushi havipatikani kwa sasa.";return}packages.forEach(p=>{const card=document.createElement("button");card.type="button";card.className="package";card.dataset.packageId=p.id;const name=document.createElement("b");name.textContent=p.name||p.code||"Kifurushi";const price=document.createElement("strong");price.textContent="TSh "+Number(p.price_tzs||0).toLocaleString("en-US");const time=document.createElement("small");time.textContent=formatTime(packageDuration(p));card.append(name,price,time);card.addEventListener("click",()=>choosePackage(p));packagesBox.append(card)})}
- async function restoreRequest(){requestToken=getToken();const cached=readLocalState();if(cached&&cached.request_token===requestToken){selectedPackage=packages.find(p=>p.id===cached.package_id)||null;if(selectedPackage){document.getElementById("paymentPhone").value=cached.payment_phone||"";document.getElementById("mobilePackageSummary").textContent=packageSummary(selectedPackage);showVoucher("mobile",cached.payment_phone||"");}}
+ async function restoreRequest(){
+  requestToken=getToken();
+  const cached=readLocalState();
+  if(cached&&cached.request_token===requestToken){
+   selectedPackage=packages.find(p=>p.id===cached.package_id)||null;
+   if(selectedPackage){
+    document.getElementById("paymentPhone").value=cached.payment_phone||"";
+    document.getElementById("mobilePackageSummary").textContent=packageSummary(selectedPackage);
+    if(cached.saved===true)showVoucher("mobile",cached.payment_phone||"","pending");
+    else setVisible("mobile");
+   }
+  }
   if(!requestToken||!routerId)return;
-  try{const response=await fetch(apiBase+"/api/portal/request/restore",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:routerId,request_token:requestToken}),cache:"no-store"});const data=await response.json().catch(()=>({}));if(response.ok&&data.request){const request=data.request;selectedPackage=packages.find(p=>p.id===request.package_id)||null;if(selectedPackage){const pkg=request.voucher_packages||{};document.getElementById("mobilePackageSummary").textContent=(pkg.name||selectedPackage.name)+" · TSh "+Number(pkg.price_tzs||selectedPackage.price_tzs).toLocaleString("en-US");document.getElementById("paymentPhone").value=request.payment_phone;saveLocalState({request_token:requestToken,package_id:request.package_id,payment_phone:request.payment_phone});showVoucher("mobile",request.payment_phone)}}}catch(e){console.warn("MUHIBU portal request restore:",e)}
+  try{
+   const response=await fetch(apiBase+"/api/portal/request/restore",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:routerId,request_token:requestToken}),cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(response.ok&&data.request){
+    const request=data.request;
+    selectedPackage=packages.find(p=>p.id===request.package_id)||null;
+    if(selectedPackage){
+     const pkg=request.voucher_packages||{};
+     document.getElementById("mobilePackageSummary").textContent=(pkg.name||selectedPackage.name)+" · TSh "+Number(pkg.price_tzs||selectedPackage.price_tzs).toLocaleString("en-US");
+     document.getElementById("paymentPhone").value=request.payment_phone;
+     saveLocalState({request_token:requestToken,package_id:request.package_id,payment_phone:request.payment_phone,saved:true});
+     showVoucher("mobile",request.payment_phone,request.status);
+    }
+   }else if(cached&&cached.request_token===requestToken&&cached.saved===true&&selectedPackage){
+    const retry=await fetch(apiBase+"/api/portal/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:routerId,package_id:cached.package_id,request_token:requestToken,payment_phone:cached.payment_phone})});
+    const retryData=await retry.json().catch(()=>({}));
+    if(retry.ok&&retryData.ok)showVoucher("mobile",cached.payment_phone,"pending");
+    else{setVisible("mobile");showNotice("Ombi halijathibitishwa na seva. Bonyeza ENDELEA tena.");}
+   }
+  }catch(e){
+   if(cached&&cached.saved!==true)setVisible("mobile");
+   console.warn("MUHIBU portal request restore:",e);
+  }
  }
  packagesBox.innerHTML='<div class="loading">Inapakia vifurushi…</div>';
  fetch(apiBase+"/api/packages",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("packages");return r.json()}).then(data=>{packages=Array.isArray(data.packages)?data.packages:[];renderPackages();restoreRequest()}).catch(()=>{packagesBox.textContent="Vifurushi havijapatikana. Tafadhali jaribu tena."});
@@ -118,7 +151,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:0 0 8px}.code{width
  document.getElementById("cashBack").onclick=()=>setVisible("choice");
  document.getElementById("voucherBack").onclick=()=>setVisible("packages");
  document.getElementById("buyAnotherVoucher").onclick=()=>{try{localStorage.removeItem(stateKey);localStorage.removeItem(stateKey+"_token")}catch(e){}document.cookie="eam_wifi_portal_request=; Max-Age=0; Path=/; SameSite=Lax";requestToken="";selectedPackage=null;document.getElementById("voucher").value="";clearNotice();setVisible("packages")};
- document.getElementById("paymentPhoneForm").addEventListener("submit",async event=>{event.preventDefault();if(!selectedPackage||!routerId){showNotice("Kifurushi au router haijatambuliwa. Tafadhali pakia ukurasa upya.");return}const phone=document.getElementById("paymentPhone").value.trim();const digits=phone.replace(/\D/g,"");if(digits.length<7||digits.length>15){showNotice("Weka namba sahihi ya simu uliyotumia kulipia.");return}const button=document.getElementById("continuePayment");button.disabled=true;button.textContent="INAHIFADHI OMBI…";try{saveToken();const state={request_token:requestToken,package_id:selectedPackage.id,payment_phone:phone};saveLocalState(state);const response=await fetch(apiBase+"/api/portal/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:routerId,package_id:selectedPackage.id,request_token:requestToken,payment_phone:phone})});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok)throw new Error(data.error||"Imeshindikana kuhifadhi ombi.");showVoucher("mobile",phone)}catch(error){showNotice(error.message||"Imeshindikana kuhifadhi ombi. Jaribu tena.")}finally{button.disabled=false;button.textContent="ENDELEA"}});
+ document.getElementById("paymentPhoneForm").addEventListener("submit",async event=>{event.preventDefault();if(!selectedPackage||!routerId){showNotice("Kifurushi au router haijatambuliwa. Tafadhali pakia ukurasa upya.");return}const phone=document.getElementById("paymentPhone").value.trim();const digits=phone.replace(/\D/g,"");if(digits.length<7||digits.length>15){showNotice("Weka namba sahihi ya simu uliyotumia kulipia.");return}const button=document.getElementById("continuePayment");button.disabled=true;button.textContent="INAHIFADHI OMBI…";try{saveToken();const state={request_token:requestToken,package_id:selectedPackage.id,payment_phone:phone,saved:false};saveLocalState(state);const response=await fetch(apiBase+"/api/portal/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:routerId,package_id:selectedPackage.id,request_token:requestToken,payment_phone:phone})});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok)throw new Error(data.error||"Imeshindikana kuhifadhi ombi.");state.saved=true;saveLocalState(state);showVoucher("mobile",phone,"pending")}catch(error){showNotice(error.message||"Imeshindikana kuhifadhi ombi. Jaribu tena.")}finally{button.disabled=false;button.textContent="ENDELEA"}});
 })();
 </script>
 <script>
