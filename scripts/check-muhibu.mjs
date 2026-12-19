@@ -49,6 +49,8 @@ assert.ok(worker.includes("limit-uptime=$limitText"), "New RouterOS vouchers mus
 assert.ok(worker.includes('const code = "EAM" + part'), "New voucher generator must use EAM + 10 unhyphenated characters");
 assert.ok(worker.includes("const newCodeFormat = /^EAM"), "Worker must validate the new voucher format");
 assert.ok(worker.includes("const oldCodeFormat = /^EAM-"), "Worker must preserve legacy EAM- voucher compatibility");
+assert.ok(worker.includes("voucher_sessions?select=voucher_id,used_seconds,status") && worker.includes("v.router_username || v.voucher_code"), "New voucher usage and online state must work without the old EAM- usage-sync filter");
+assert.ok(worker.includes("value?.voucher_code||value?.username"), "Client online/offline matching must recognize native EAM voucher codes");
 assert.ok(portal.includes("EAM[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}"), "Captive portal must accept new EAM + 10 codes");
 assert.ok(portal.includes("EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}"), "Captive portal must preserve old voucher codes");
 assert.ok(portal.includes("paymentPhoneForm") && portal.includes("Cash mkononi"), "Portal must provide separate mobile-payment and cash flows");
