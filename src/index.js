@@ -1173,9 +1173,11 @@ export default {
       const now = new Date().toISOString();
       const rows = [];
       const seen = new Set();
+      let skippedNative = 0;
       for (const item of records) {
         const username = typeof item.username === "string" ? item.username.trim() : "";
         const password = typeof item.password === "string" ? item.password : "";
+        if (/^EAM[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$/i.test(username) || /^EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/i.test(username)) { skippedNative++; continue; }
         const amount = Number(item.amount_tzs);
         const included = Number(item.included_seconds);
         const parseRouterDuration = value => {
@@ -1238,6 +1240,7 @@ export default {
           updated_at: now
         });
       }
+      if (rows.length === 0) return json({ ok: true, router_id: routerId, imported_count: 0, skipped_native_count: skippedNative });
       const saved = await supabaseRequest(env, "/rest/v1/legacy_vouchers?on_conflict=router_id,username_normalized&select=id,username,status,used_seconds,is_currently_active", {
         method: "POST",
         headers: { prefer: "resolution=merge-duplicates,return=representation" },
@@ -1245,7 +1248,7 @@ export default {
       });
       if (!saved.ok) return fail("legacy_voucher_import_failed", 502);
       const imported = await saved.json();
-      return json({ ok: true, imported_count: imported.length, snapshot_at: now, vouchers: imported });
+      return json({ ok: true, imported_count: imported.length, skipped_native_count: skippedNative, snapshot_at: now, vouchers: imported });
     }
 
     if (request.method === "POST" && url.pathname === "/api/vouchers/legacy/verify") {
