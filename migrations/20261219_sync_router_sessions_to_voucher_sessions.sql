@@ -46,8 +46,8 @@ begin
       and coalesce(v.router_username, v.voucher_code) is not null
       and not exists (
         select 1
-        from jsonb_to_recordset(p_sessions) as current_user(username text)
-        where upper(current_user.username) = upper(coalesce(v.router_username, v.voucher_code))
+        from jsonb_to_recordset(p_sessions) as session_item(username text)
+        where upper(session_item.username) = upper(coalesce(v.router_username, v.voucher_code))
       )
     for update of s
   ), paused as (
