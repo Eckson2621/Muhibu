@@ -47,6 +47,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:0 0 8px}.code{width
 
 <section class="panel hidden" id="mobilePaymentPanel">
 <h3 class="heading"><i class="dot"></i> MAELEKEZO YA MALIPO</h3>
+<div id="paymentNotice" class="error" role="alert"></div>
 <div id="mobilePackageSummary" class="waiting"></div>
 <div class="support-grid" style="margin-top:12px">
 <div class="support-item payment"><small>LIPA KWA AIRTEL LIPA</small><b>653740570</b><div class="hint">Jina: Eckson Mwampaja</div></div>
@@ -95,6 +96,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:0 0 8px}.code{width
  const stateKey="eam_wifi_portal_request_"+routerId;
  let packages=[],selectedPackage=null,requestToken="";
  function showNotice(message){notice.textContent=message;notice.style.display="block"}
+ function showPaymentNotice(message){const box=document.getElementById("paymentNotice");box.textContent=message;box.style.display="block"}function clearPaymentNotice(){const box=document.getElementById("paymentNotice");box.textContent="";box.style.display="none"}
  function clearNotice(){notice.textContent="";notice.style.display="none"}
  function formatTime(seconds){let s=Number(seconds||0);if(!s)return "Muda maalumu";const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);const parts=[];if(d)parts.push(d+" siku");if(h)parts.push(h+" saa");if(m&&!d)parts.push(m+" dakika");return parts.join(" ")}
  function getToken(){try{requestToken=localStorage.getItem(stateKey+"_token")||""}catch(e){}if(!/^[0-9a-f]{64}$/.test(requestToken)){const match=document.cookie.match(/(?:^|; )eam_wifi_portal_request=([0-9a-f]{64})/);requestToken=match?match[1]:""}return requestToken}
@@ -136,22 +138,22 @@ label{display:block;font-size:13px;color:var(--muted);margin:0 0 8px}.code{width
     const retry=await fetch(apiBase+"/api/portal/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:routerId,package_id:cached.package_id,request_token:requestToken,payment_phone:cached.payment_phone})});
     const retryData=await retry.json().catch(()=>({}));
     if(retry.ok&&retryData.ok)showVoucher("mobile",cached.payment_phone,"pending");
-    else{setVisible("mobile");showNotice("Ombi halijathibitishwa na seva. Bonyeza ENDELEA tena.");}
+    else{setVisible("mobile");showPaymentNotice("Ombi halijathibitishwa na seva. Bonyeza ENDELEA tena.");}
    }
   }catch(e){
-   if(cached&&cached.saved!==true)setVisible("mobile");
+   if(cached&&cached.saved!==true){setVisible("mobile");showPaymentNotice("Ombi halijahifadhiwa bado. Hakikisha intaneti ipo kisha bonyeza ENDELEA.");}
    console.warn("MUHIBU portal request restore:",e);
   }
  }
  packagesBox.innerHTML='<div class="loading">Inapakia vifurushi…</div>';
  fetch(apiBase+"/api/packages",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("packages");return r.json()}).then(data=>{packages=Array.isArray(data.packages)?data.packages:[];renderPackages();restoreRequest()}).catch(()=>{packagesBox.textContent="Vifurushi havijapatikana. Tafadhali jaribu tena."});
- document.getElementById("mobilePayChoice").onclick=()=>{if(!selectedPackage)return;document.getElementById("mobilePackageSummary").textContent=packageSummary(selectedPackage);setVisible("mobile")};
+ document.getElementById("mobilePayChoice").onclick=()=>{if(!selectedPackage)return;document.getElementById("mobilePackageSummary").textContent=packageSummary(selectedPackage);clearPaymentNotice();setVisible("mobile")};
  document.getElementById("cashPayChoice").onclick=()=>{if(!selectedPackage)return;showVoucher("cash","")};
  document.getElementById("backToPackages").onclick=()=>setVisible("packages");
  document.getElementById("cashBack").onclick=()=>setVisible("choice");
  document.getElementById("voucherBack").onclick=()=>setVisible("packages");
  document.getElementById("buyAnotherVoucher").onclick=()=>{try{localStorage.removeItem(stateKey);localStorage.removeItem(stateKey+"_token")}catch(e){}document.cookie="eam_wifi_portal_request=; Max-Age=0; Path=/; SameSite=Lax";requestToken="";selectedPackage=null;document.getElementById("voucher").value="";clearNotice();setVisible("packages")};
- document.getElementById("paymentPhoneForm").addEventListener("submit",async event=>{event.preventDefault();if(!selectedPackage||!routerId){showNotice("Kifurushi au router haijatambuliwa. Tafadhali pakia ukurasa upya.");return}const phone=document.getElementById("paymentPhone").value.trim();const digits=phone.replace(/\D/g,"");if(digits.length<7||digits.length>15){showNotice("Weka namba sahihi ya simu uliyotumia kulipia.");return}const button=document.getElementById("continuePayment");button.disabled=true;button.textContent="INAHIFADHI OMBI…";try{saveToken();const state={request_token:requestToken,package_id:selectedPackage.id,payment_phone:phone,saved:false};saveLocalState(state);const response=await fetch(apiBase+"/api/portal/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:routerId,package_id:selectedPackage.id,request_token:requestToken,payment_phone:phone})});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok)throw new Error(data.error||"Imeshindikana kuhifadhi ombi.");state.saved=true;saveLocalState(state);showVoucher("mobile",phone,"pending")}catch(error){showNotice(error.message||"Imeshindikana kuhifadhi ombi. Jaribu tena.")}finally{button.disabled=false;button.textContent="ENDELEA"}});
+ document.getElementById("paymentPhoneForm").addEventListener("submit",async event=>{event.preventDefault();if(!selectedPackage||!routerId){showNotice("Kifurushi au router haijatambuliwa. Tafadhali pakia ukurasa upya.");return}const phone=document.getElementById("paymentPhone").value.trim();const digits=phone.replace(/\D/g,"");if(digits.length<7||digits.length>15){showPaymentNotice("Weka namba sahihi ya simu uliyotumia kulipia.");return}const button=document.getElementById("continuePayment");button.disabled=true;button.textContent="INAHIFADHI OMBI…";try{saveToken();const state={request_token:requestToken,package_id:selectedPackage.id,payment_phone:phone,saved:false};saveLocalState(state);const response=await fetch(apiBase+"/api/portal/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:routerId,package_id:selectedPackage.id,request_token:requestToken,payment_phone:phone})});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok)throw new Error(data.error||"Imeshindikana kuhifadhi ombi.");state.saved=true;saveLocalState(state);clearPaymentNotice();showVoucher("mobile",phone,"pending")}catch(error){showPaymentNotice(error.message||"Imeshindikana kuhifadhi ombi. Jaribu tena.")}finally{button.disabled=false;button.textContent="ENDELEA"}});
 })();
 </script>
 <script>
