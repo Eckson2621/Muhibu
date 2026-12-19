@@ -1110,7 +1110,7 @@ export default {
       for (const item of records) {
         const voucherId = typeof item.voucher_id === "string" ? item.voucher_id : "";
         const username = typeof item.username === "string" ? item.username.trim().toUpperCase() : "";
-        if (!uuid.test(voucherId) || !/^EAM-[A-Z0-9-]{6,40}$/.test(username) || seen.has(voucherId)) {
+        if (!uuid.test(voucherId) || !/^(?:EAM-[A-Z0-9-]{6,40}|EAM[A-Z0-9]{10})$/.test(username) || seen.has(voucherId)) {
           ignored.push(username || "invalid_record");
           continue;
         }
