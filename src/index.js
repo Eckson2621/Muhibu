@@ -9,7 +9,7 @@ const APP_HTML = String.raw`<!doctype html>
 main{max-width:980px;margin:auto;padding:26px 16px 60px}.brand{display:flex;align-items:center;gap:12px;margin:10px 0 28px}.mark{width:46px;height:46px;border-radius:14px;background:#13b8a6;color:#042b31;display:grid;place-items:center;font-weight:900;font-size:20px}.brand h1{font-size:22px;margin:0}.brand p{margin:3px 0 0;color:#a9c1d1;font-size:13px}
 .hero{padding:26px 0 18px}.hero h2{font-size:clamp(28px,6vw,42px);line-height:1.08;margin:0 0 12px}.hero p{color:#b8ccda;max-width:640px;line-height:1.6;margin:0}
 .panel{background:#102b3d;border:1px solid #24475b;border-radius:18px;padding:20px;margin:18px 0;box-shadow:0 16px 45px #0002}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.field{display:grid;gap:7px;margin:12px 0}.field label{font-size:13px;color:#b8ccda}.field input,.field select{width:100%;padding:13px 14px;border-radius:11px;border:1px solid #35566a;background:#081f30;color:white;font-size:15px;outline:none}.field input:focus{border-color:#16c5b3}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.field{display:grid;gap:7px;margin:12px 0}.field label{font-size:13px;color:#b8ccda}.field input,.field select{width:100%;padding:13px 14px;border-radius:11px;border:1px solid #35566a;background:#081f30;color:white;font-size:15px;outline:none}.field input:focus{border-color:#16c5b3}.password-row{display:flex;gap:8px}.password-row input{flex:1;min-width:0}#togglePassword{white-space:nowrap;padding:10px 14px}.dashboard-nav{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;z-index:5;padding:10px 0;background:#071b2b}.dashboard-nav button{flex:1 1 125px;padding:11px 10px}.dashboard-nav button.active{background:#e6fbf7;color:#062b31}
 button{border:0;border-radius:11px;background:#16b8a8;color:#05252b;font-weight:800;padding:13px 17px;font-size:14px;cursor:pointer}button.secondary{background:#24485b;color:#edf6ff}button:disabled{opacity:.55;cursor:wait}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.muted{color:#a9c1d1;font-size:13px}.notice{padding:12px 14px;border-radius:10px;background:#183e50;color:#d9f7f3;margin:12px 0;display:none;line-height:1.5}.notice.error{background:#512d37;color:#ffe0e5}.tabs{display:flex;gap:8px;margin:12px 0 20px}.tabs button{flex:1}.tabs button.active{background:#e6fbf7;color:#062b31}
 .card{background:#0a2233;border:1px solid #2b4d60;border-radius:14px;padding:15px}.card h3{margin:0 0 7px;font-size:16px}.price{font-size:24px;font-weight:850;color:#62e0d1}.status{display:inline-block;border-radius:30px;padding:5px 9px;background:#29495a;color:#d5eaf3;font-size:12px}
 .voucher-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:16px 0}
@@ -40,18 +40,19 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 <form id="authForm">
 <div id="nameWrap" class="field hidden"><label for="fullName">Jina kamili</label><input id="fullName" autocomplete="name" maxlength="100"></div>
 <div class="field"><label for="email">Barua pepe</label><input id="email" type="email" autocomplete="email" required maxlength="254"></div>
-<div class="field"><label for="password">Nenosiri</label><input id="password" type="password" autocomplete="current-password" required minlength="8"></div>
+<div class="field"><label for="password">Nenosiri</label><div class="password-row"><input id="password" type="password" autocomplete="current-password" required minlength="8"><button id="togglePassword" class="secondary" type="button" aria-label="Onyesha nenosiri" aria-pressed="false">Ona</button></div></div>
 <button id="authSubmit" type="submit">Ingia kwenye akaunti</button>
 </form><p class="muted">Tumia nenosiri lenye angalau herufi 8. Usimpe mtu mwingine nenosiri lako.</p>
 </section>
 <section id="dashboard" class="hidden">
 <div class="panel"><header class="row"><div><div class="muted">Umeingia kama</div><strong id="userEmail"></strong></div><button id="logout" class="secondary" type="button">Toka</button></header><div id="dashNotice" class="notice"></div></div>
-<div class="panel" id="businessRegistrationPanel"><header class="row"><h2 class="section">Usajili wa biashara</h2><button id="toggleBusinessForm" class="secondary hidden" type="button">+ Sajili biashara nyingine</button></header><form id="businessForm"><div class="grid">
+<nav id="dashboardNav" class="dashboard-nav" aria-label="Sehemu za MUHIBU"></nav>
+<div class="panel" id="businessRegistrationPanel" data-dashboard-section="Usajili wa biashara"><header class="row"><h2 class="section">Usajili wa biashara</h2><button id="toggleBusinessForm" class="secondary hidden" type="button">+ Sajili biashara nyingine</button></header><form id="businessForm"><div class="grid">
 <div class="field"><label for="businessName">Jina la biashara</label><input id="businessName" required minlength="2" maxlength="120" placeholder="Mfano: EAM Wi-Fi Mtae"></div>
 <div class="field"><label for="businessType">Aina ya biashara</label><select id="businessType"><option value="wifi">Wi-Fi / Hotspot</option><option value="hotspot">Hotspot pekee</option><option value="other">Nyingine</option></select></div>
 <div class="field"><label for="businessPhone">Namba ya simu</label><input id="businessPhone" maxlength="24" placeholder="07XXXXXXXX"></div>
 <div class="field"><label for="businessLocation">Eneo la biashara</label><input id="businessLocation" maxlength="240" placeholder="Kijiji/Mtaa, Wilaya"></div></div><button id="businessSubmit" type="submit">Tuma ombi la usajili</button></form><p class="muted">Ombi litaonekana kama linasubiri idhini hadi msimamizi alipitie.</p></div>
-<div class="panel" id="routerRegistrationPanel"><header class="row"><h2 class="section">Usajili wa MikroTik Router</h2><button id="toggleRouterForm" class="secondary hidden" type="button">+ Sajili router nyingine</button></header><form id="routerForm"><div class="grid">
+<div class="panel" id="routerRegistrationPanel" data-dashboard-section="Usajili wa router"><header class="row"><h2 class="section">Usajili wa MikroTik Router</h2><button id="toggleRouterForm" class="secondary hidden" type="button">+ Sajili router nyingine</button></header><form id="routerForm"><div class="grid">
 <div class="field"><label for="routerBusiness">Biashara</label><select id="routerBusiness" required><option value="">Chagua biashara iliyoidhinishwa</option></select></div>
 <div class="field"><label for="routerName">Jina la router</label><input id="routerName" required minlength="2" maxlength="100" placeholder="Mfano: EAM WIFI Router 1"></div>
 <div class="field"><label for="routerModel">Model ya router</label><input id="routerModel" maxlength="100" placeholder="Mfano: MikroTik hEX RB750Gr3"></div>
@@ -59,9 +60,9 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 <div class="field"><label for="routerIdentity">Identity (si lazima)</label><input id="routerIdentity" maxlength="120"></div>
 <div class="field"><label for="routerVersion">RouterOS version (si lazima)</label><input id="routerVersion" maxlength="40" placeholder="Mfano: 7.20.8"></div>
 </div><button id="routerSubmit" type="submit">Sajili router</button></form><p class="muted">Router itaanza ikiwa haijaunganishwa. Hatua za kuunganisha MikroTik zitaonekana baada ya usajili.</p></div>
-<div class="panel"><h2 class="section">Routers zangu</h2><div id="routers" class="grid"><p class="muted">Inapakia routers…</p></div><div id="pairPanel" class="card hidden" style="margin-top:14px"><h3>Amri za kuunganisha MikroTik</h3><p class="muted">Token hii ni ya siri. Itatolewa mara moja tu; ihifadhi salama.</p><textarea id="pairCommands" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" style="width:100%;padding:12px;border-radius:10px;background:#081f30;color:white;border:1px solid #35566a"></textarea><div class="actions"><button id="copyPair" type="button">Nakili amri</button><button id="downloadPair" type="button">Pakua .rsc</button><button id="closePair" class="secondary" type="button">Funga</button></div></div></div>
-<div class="panel"><h2 class="section">Vifurushi vya vocha</h2><div id="packages" class="grid"><p class="muted">Inapakia vifurushi…</p></div></div>
-<div class="panel" id="voucherManager">
+<div class="panel" id="routersPanel" data-dashboard-section="Routers zangu"><h2 class="section">Routers zangu</h2><div id="routers" class="grid"><p class="muted">Inapakia routers…</p></div><div id="pairPanel" class="card hidden" style="margin-top:14px"><h3>Amri za kuunganisha MikroTik</h3><p class="muted">Token hii ni ya siri. Itatolewa mara moja tu; ihifadhi salama.</p><textarea id="pairCommands" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" style="width:100%;padding:12px;border-radius:10px;background:#081f30;color:white;border:1px solid #35566a"></textarea><div class="actions"><button id="copyPair" type="button">Nakili amri</button><button id="downloadPair" type="button">Pakua .rsc</button><button id="closePair" class="secondary" type="button">Funga</button></div></div></div>
+<div class="panel" id="packagesPanel" data-dashboard-section="Vifurushi"><h2 class="section">Vifurushi vya vocha</h2><div id="packages" class="grid"><p class="muted">Inapakia vifurushi…</p></div></div>
+<div class="panel" id="voucherManager" data-dashboard-section="Vocha">
 <header class="row"><h2 class="section">Tengeneza na simamia vocha</h2><span class="status">Vocha za MikroTik</span></header>
 <p class="muted">Tengeneza vocha za biashara yako. Namba kamili zitaonyeshwa mara moja tu baada ya kutengenezwa; zihifadhi au uzichapishe kabla ya kufunga ukurasa.</p>
 <div id="voucherNotice" class="notice" role="status"></div>
@@ -76,7 +77,7 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 <div id="voucherSummary" class="voucher-summary" aria-live="polite"></div>
 <div id="voucherList"><p class="muted">Chagua router kuona vocha.</p></div>
 </div>
-<div class="panel" id="clientStatusPanel">
+<div class="panel" id="clientStatusPanel" data-dashboard-section="Wateja Online na Historia">
 <header class="row"><h2 class="section">Wateja na Matumizi</h2><div class="actions"><span class="status" id="clientRefreshLabel">Husasishwa kila sekunde 30</span><button id="clientRefreshButton" class="secondary" type="button">Sasisha sasa</button></div></header>
 <p class="muted">Hali ya sasa hutoka MikroTik. Kwa vifurushi vya uptime, muda hupungua mteja akiwa ONLINE pekee; akiwa OFFLINE muda husimama. RouterOS ndiyo chanzo cha muda uliobaki.</p>
 <div class="field"><label for="clientStatusSearch">Tafuta vocha</label><input id="clientStatusSearch" type="search" placeholder="Andika username au mwisho wa vocha"></div>
@@ -86,8 +87,9 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 <div id="clientStatusSummary" class="voucher-summary" aria-live="polite"></div>
 <div id="clientStatusList"><p class="muted">Chagua router kwenye Orodha ya vocha ili kuona wateja.</p></div>
 </div>
-<div class="panel"><h2 class="section">Biashara zangu</h2><div id="businesses" class="grid"><p class="muted">Inapakia taarifa…</p></div></div>
-<div id="adminPanel" class="panel hidden"><h2 class="section">Usimamizi wa Super Admin</h2><p class="muted">Pitia maombi ya biashara na uidhinishe au ukatae.</p><div id="adminBusinesses" class="grid"><p class="muted">Inapakia maombi…</p></div><h2 class="section" style="margin-top:22px">Routers zote</h2><div id="adminRouters" class="grid"><p class="muted">Inapakia routers…</p></div></div>
+<div class="panel" id="businessesPanel" data-dashboard-section="Biashara zangu"><h2 class="section">Biashara zangu</h2><div id="businesses" class="grid"><p class="muted">Inapakia taarifa…</p></div></div>
+<div id="portalRequestsPanel" class="panel" data-dashboard-section="Maombi ya vocha"><header class="row"><h2 class="section">Maombi ya vocha za malipo ya simu</h2><button id="portalRequestsRefresh" class="secondary" type="button">Sasisha</button></header><p class="muted">Maombi mapya yanaonyesha kifurushi na namba ya mteja. Hakiki muamala mwenyewe kabla ya kumtumia vocha.</p><div id="portalRequestsList" class="grid"><p class="muted">Inapakia maombi…</p></div></div>
+<div id="adminPanel" class="panel hidden" data-dashboard-section="Super Admin"><h2 class="section">Usimamizi wa Super Admin</h2><p class="muted">Pitia maombi ya biashara na uidhinishe au ukatae.</p><div id="adminBusinesses" class="grid"><p class="muted">Inapakia maombi…</p></div><h2 class="section" style="margin-top:22px">Routers zote</h2><div id="adminRouters" class="grid"><p class="muted">Inapakia routers…</p></div></div>
 </section>
 </main>
 <script>
@@ -103,7 +105,9 @@ async function authRequest(path,body){const r=await fetch(SUPABASE_URL+"/auth/v1
 $("authForm").onsubmit=async e=>{e.preventDefault();clearNotice("authNotice");const btn=$("authSubmit");btn.disabled=true;try{const email=$("email").value.trim(),password=$("password").value;let data;if(mode==="login"){data=await authRequest("token?grant_type=password",{email,password})}else{data=await authRequest("signup",{email,password,data:{full_name:$("fullName").value.trim()}});if(!data.access_token){notice("authNotice","Akaunti imetengenezwa. Fungua barua pepe yako kuthibitisha akaunti, kisha urudi kuingia.");return}}accessToken=data.access_token;showDashboard(data.user||{});}catch(err){notice("authNotice",err.message,true)}finally{btn.disabled=false}};
 async function api(path,options={}){const r=await fetch(path,{...options,headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Ombi halijafanikiwa");return d}
 let statusRefreshTimer=null;
-async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;await Promise.all([loadPackages(),loadBusinesses(),loadRouters()]);await loadVoucherControls();try{const me=await api("/api/me");if(me.is_platform_admin){$("adminPanel").classList.remove("hidden");await Promise.all([loadAdminBusinesses(),loadAdminRouters()])}}catch(e){console.warn("Admin status unavailable",e)}if(statusRefreshTimer)clearInterval(statusRefreshTimer);statusRefreshTimer=setInterval(()=>{if($("dashboard").classList.contains("hidden"))return;loadRouters();if($("voucherFilter").value)loadVouchers();if(!$("adminPanel").classList.contains("hidden"))loadAdminRouters()},30000)}
+function setupDashboardTabs(){const nav=$("dashboardNav");if(!nav)return;const sections=[...document.querySelectorAll("[data-dashboard-section]")].filter(section=>section.id!=="adminPanel"||!section.classList.contains("hidden"));nav.innerHTML="";let active=nav.dataset.active||"voucherManager";if(!sections.some(section=>section.id===active))active=sections[0]?.id||"";for(const section of sections){const button=document.createElement("button");button.type="button";button.className=section.id===active?"active":"secondary";button.textContent=section.dataset.dashboardSection;button.setAttribute("aria-controls",section.id);button.setAttribute("aria-pressed",section.id===active?"true":"false");button.onclick=()=>{nav.dataset.active=section.id;for(const item of sections)item.classList.toggle("hidden",item!==section);for(const tab of nav.querySelectorAll("button")){const selected=tab.getAttribute("aria-controls")===section.id;tab.classList.toggle("active",selected);tab.classList.toggle("secondary",!selected);tab.setAttribute("aria-pressed",selected?"true":"false")}};nav.append(button)}for(const section of sections)section.classList.toggle("hidden",section.id!==active);nav.dataset.active=active;}
+$("togglePassword").onclick=()=>{const field=$("password"),button=$("togglePassword"),show=field.type==="password";field.type=show?"text":"password";button.textContent=show?"Ficha":"Ona";button.setAttribute("aria-label",show?"Ficha nenosiri":"Onyesha nenosiri");button.setAttribute("aria-pressed",show?"true":"false")};
+async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;await Promise.all([loadPackages(),loadBusinesses(),loadRouters(),loadPortalRequests()]);await loadVoucherControls();try{const me=await api("/api/me");if(me.is_platform_admin){$("adminPanel").classList.remove("hidden");await Promise.all([loadAdminBusinesses(),loadAdminRouters()])}}catch(e){console.warn("Admin status unavailable",e)}setupDashboardTabs();if(statusRefreshTimer)clearInterval(statusRefreshTimer);statusRefreshTimer=setInterval(()=>{if($("dashboard").classList.contains("hidden"))return;loadRouters();loadPortalRequests();if($("voucherFilter").value)loadVouchers();if(!$("adminPanel").classList.contains("hidden"))loadAdminRouters()},30000)}
 async function loadVoucherPackages(){const p=$("voucherPackage");const selected=p.value;p.innerHTML='<option value="">Inapakia vifurushi…</option>';try{const d=await api("/api/packages");if(!Array.isArray(d.packages))throw new Error("Jibu la vifurushi si sahihi.");p.innerHTML='<option value="">Chagua kifurushi</option>';for(const item of d.packages){const o=document.createElement("option");o.value=item.id;o.textContent=item.name+" — TSh "+Number(item.price_tzs).toLocaleString("en-US");p.append(o)}if(selected&&[...p.options].some(o=>o.value===selected))p.value=selected;voucherPackageCatalog=d.packages;if(!d.packages.length)p.innerHTML='<option value="">Hakuna kifurushi kinachopatikana</option>';return true}catch(e){p.innerHTML='<option value="">Imeshindikana kupakia vifurushi — gusa hapa kujaribu tena</option>';console.error("EAM-WIFI packages:",e);return false}}async function loadVoucherControls(){await loadVoucherPackages();try{const r=await api("/api/routers");for(const id of ["voucherRouter","voucherFilter"]){const el=$(id);const old=el.value;el.innerHTML='<option value="">Chagua router</option>';for(const item of r.routers||[]){const o=document.createElement("option");o.value=item.id;o.textContent=item.router_name+" ("+item.integration_status+")";el.append(o)}if(old)el.value=old}if(r.routers?.length){$("voucherRouter").value=$("voucherRouter").value||r.routers[0].id;$("voucherFilter").value=$("voucherFilter").value||r.routers[0].id;await loadVouchers()}}catch(e){$("voucherList").textContent="Imeshindikana kupakia router/vocha: "+(e.message||"");console.error("EAM-WIFI router controls:",e)}}$("voucherPackage").addEventListener("focus",()=>{if($("voucherPackage").options.length<=1)loadVoucherPackages()});
 function voucherState(v){const s=String(v.status||"").toLowerCase(),sync=String(v.router_sync_status||"").toLowerCase();if(sync==="failed_timeout")return"unused";if(sync==="pending")return"pending";if(sync==="failed")return"failed";if(sync==="not_queued")return"not_queued";if(s==="revoked")return"revoked";if(s==="expired")return"expired";if(["active","exhausted","paused"].includes(s)||Number(v.used_seconds||0)>0)return"used";return"unused"}
 function voucherStatusLabel(s){return({unused:"Haijatumika",active:"Inatumika",exhausted:"Muda umeisha",expired:"Ime-expire",paused:"Imesitishwa",revoked:"Imefutwa",pending:"Inasubiri router",failed:"Imeshindwa kutumwa",not_queued:"Haijawekwa kwenye foleni"})[String(s||"").toLowerCase()]||String(s||"Haijulikani")}
@@ -357,6 +361,8 @@ $("closePair").onclick=()=>{$("pairPanel").classList.add("hidden");$("pairComman
 async function pairRouter(routerId,button){button.disabled=true;try{const d=await api("/api/routers/"+encodeURIComponent(routerId)+"/pair",{method:"POST",body:"{}"});const decodedScript=atob(d.routeros_script_b64||"");const checked=validateRouterOsScript(decodedScript);if(!checked.ok){$("pairPanel").classList.add("hidden");$("pairCommands").value="";throw new Error("Command imekataliwa na ukaguzi wa usalama: "+checked.error+". Usipaste. Tengeneza pairing mpya baada ya marekebisho.");}$("pairCommands").value=checked.script;$("pairPanel").classList.remove("hidden");$("pairPanel").scrollIntoView({behavior:"smooth",block:"center"});notice("dashNotice","Script ya command-sync imekaguliwa: check-in, kusoma foleni ya amri, voucher upsert/disable na acknowledgement vimepita ukaguzi. Token mpya imezalishwa; sakinisha script kwenye MikroTik ili kuanza kusawazisha vocha.");}catch(e){notice("dashNotice",e.message,true)}finally{button.disabled=false}}
 async function loadRouters(){try{const d=await api("/api/routers");$("routers").innerHTML="";const sel=$("routerBusiness");const current=sel.value;sel.innerHTML='<option value="">Chagua biashara iliyoidhinishwa</option>';for(const b of d.businesses||[]){const o=document.createElement("option");o.value=b.id;o.textContent=b.name;sel.append(o)}if(current)sel.value=current;const hasRouters=!!d.routers?.length;$("routerForm").classList.toggle("hidden",hasRouters);$("toggleRouterForm").classList.toggle("hidden",!hasRouters);$("toggleRouterForm").textContent=$("routerForm").classList.contains("hidden")?"+ Sajili router nyingine":"Funga fomu ya router";if(!hasRouters){$("routers").textContent="Bado hujasajili router.";return}for(const r of d.routers){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=r.router_name;const s=document.createElement("span");s.className="status";s.textContent=r.integration_status==="not_configured"?"Haijaunganishwa":r.integration_status==="online"?"ONLINE":"OFFLINE";const p=document.createElement("p");p.className="muted";p.textContent=[r.business_name,r.model,r.routeros_version].filter(Boolean).join(" • ");el.append(h,s,p);{const actions=document.createElement("div");actions.className="actions";const pair=document.createElement("button");pair.type="button";pair.textContent=r.integration_status==="online"?"Sasisha amri za MikroTik":"Unganisha MikroTik";pair.onclick=()=>{if(r.integration_status==="online"&&!confirm("Sasisho hili litatoa pairing token mpya na kuzima token ya zamani. Baada ya kupakua script, lazima uiweke kwenye MikroTik. Endelea?"))return;pairRouter(r.id,pair)};actions.append(pair);el.append(actions)}$("routers").append(el)}}catch(e){$("routers").textContent="Imeshindikana kupakia routers."}}
 $("routerForm").onsubmit=async e=>{e.preventDefault();const btn=$("routerSubmit");btn.disabled=true;try{const d=await api("/api/routers",{method:"POST",body:JSON.stringify({business_id:$("routerBusiness").value,router_name:$("routerName").value.trim(),model:$("routerModel").value.trim(),serial_number:$("routerSerial").value.trim(),identity:$("routerIdentity").value.trim(),routeros_version:$("routerVersion").value.trim()})});notice("dashNotice","Router "+d.router.router_name+" imesajiliwa.");$("routerForm").reset();await loadRouters()}catch(err){notice("dashNotice",err.message,true)}finally{btn.disabled=false}};
+async function loadPortalRequests(){try{const d=await api("/api/portal/requests");const list=$("portalRequestsList");list.innerHTML="";if(!d.requests?.length){list.textContent="Hakuna maombi mapya ya malipo ya simu.";return}for(const request of d.requests){const card=document.createElement("article");card.className="card";const title=document.createElement("h3");title.textContent=request.package_name||"Kifurushi";const price=document.createElement("div");price.className="price";price.textContent="TSh "+Number(request.amount_tzs||0).toLocaleString("en-US");const phone=document.createElement("p");phone.className="muted";phone.textContent="Simu ya mteja: "+request.payment_phone;const meta=document.createElement("p");meta.className="muted";meta.textContent=[request.router_name,request.business_name,new Date(request.created_at).toLocaleString()].filter(Boolean).join(" · ");const actions=document.createElement("div");actions.className="actions";const tel=document.createElement("a");tel.className="action";tel.href="tel:"+request.payment_phone.replace(/[^+0-9]/g,"");tel.textContent="Piga simu";const digits=request.payment_phone.replace(/\D/g,"");const wa=document.createElement("a");wa.className="action";wa.href="https://wa.me/"+digits;wa.target="_blank";wa.rel="noopener";wa.textContent="WhatsApp";actions.append(tel,wa);card.append(title,price,phone,meta,actions);list.append(card)}}catch(e){$("portalRequestsList").textContent="Imeshindikana kupakia maombi ya vocha."}}
+$("portalRequestsRefresh").onclick=loadPortalRequests;
 async function loadAdminRouters(){try{const d=await api("/api/admin/routers");$("adminRouters").innerHTML="";if(!d.routers?.length){$("adminRouters").textContent="Hakuna router iliyosajiliwa.";return}for(const r of d.routers){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=r.router_name;const s=document.createElement("span");s.className="status";s.textContent=r.integration_status==="not_configured"?"Haijaunganishwa":r.integration_status==="online"?"ONLINE":"OFFLINE";const p=document.createElement("p");p.className="muted";const b=Array.isArray(r.businesses)?r.businesses[0]:r.businesses;p.textContent=[b?.name,r.model,r.routeros_version].filter(Boolean).join(" • ");el.append(h,s,p);$("adminRouters").append(el)}}catch(e){$("adminRouters").textContent="Imeshindikana kupakia routers za mfumo."}}
 async function loadAdminBusinesses(){try{const d=await api("/api/admin/businesses");$("adminBusinesses").innerHTML="";if(!d.businesses?.length){$("adminBusinesses").textContent="Hakuna maombi ya biashara kwa sasa.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);if(b.status==="pending"){const actions=document.createElement("div");actions.className="actions";for(const [label,status] of [["Idhinisha","approved"],["Kataa","rejected"]]){const btn=document.createElement("button");btn.type="button";btn.textContent=label;if(status==="rejected")btn.className="secondary";btn.onclick=async()=>{btn.disabled=true;try{await api("/api/admin/businesses/"+encodeURIComponent(b.id),{method:"POST",body:JSON.stringify({status})});await loadAdminBusinesses();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true);btn.disabled=false}};actions.append(btn)}el.append(actions)}$("adminBusinesses").append(el)}}catch(e){$("adminBusinesses").textContent="Imeshindikana kupakia maombi ya usimamizi."}}
 $("businessForm").onsubmit=async e=>{e.preventDefault();const btn=$("businessSubmit");btn.disabled=true;try{const d=await api("/api/businesses",{method:"POST",body:JSON.stringify({name:$("businessName").value.trim(),business_type:$("businessType").value,phone:$("businessPhone").value.trim(),location:$("businessLocation").value.trim()})});notice("dashNotice","Ombi la "+d.business.name+" limetumwa. Linasubiri idhini.");$("businessForm").reset();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true)}finally{btn.disabled=false}};
@@ -502,6 +508,21 @@ self.addEventListener("fetch", event => {
 `;
 
 export default {
+  async scheduled(controller, env, ctx) {
+    if (!requireBackend(env)) return;
+    ctx.waitUntil((async () => {
+      try {
+        const result = await supabaseRequest(env, "/rest/v1/rpc/eam_expire_dormant_vouchers", {
+          method: "POST", body: "{}"
+        });
+        if (!result.ok) throw new Error("dormant_voucher_expiry_failed_" + result.status);
+        const data = await result.json();
+        console.log("MUHIBU dormant voucher expiry:", data);
+      } catch (error) {
+        console.error("MUHIBU dormant voucher expiry failed:", error);
+      }
+    })());
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/manifest.webmanifest") {
@@ -573,6 +594,51 @@ export default {
       }
     }
 
+    if (request.method === "POST" && url.pathname === "/api/portal/request") {
+      let body;
+      try { body = await readJson(request, 4096); } catch (error) { return fail(error.message, 400); }
+      const routerId = typeof body.router_id === "string" ? body.router_id : "";
+      const packageId = typeof body.package_id === "string" ? body.package_id : "";
+      const requestToken = typeof body.request_token === "string" ? body.request_token.toLowerCase() : "";
+      const phone = typeof body.payment_phone === "string" ? body.payment_phone.trim() : "";
+      const digits = phone.replace(/\D/g, "");
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuid.test(routerId) || !uuid.test(packageId) || !/^[0-9a-f]{64}$/.test(requestToken) ||
+          !/^[+0-9() -]{7,24}$/.test(phone) || digits.length < 7 || digits.length > 15) return fail("invalid_portal_request", 400);
+      const routerCheck = await supabaseRequest(env, "/rest/v1/routers?select=id,subscription_status,businesses!inner(status)&id=eq." + encodeURIComponent(routerId));
+      if (!routerCheck.ok) return fail("portal_router_check_failed", 502);
+      const router = (await routerCheck.json())[0];
+      if (!router || router.businesses?.status !== "approved" || !["trial","active"].includes(router.subscription_status)) return fail("router_not_authorized", 403);
+      const packageCheck = await supabaseRequest(env, "/rest/v1/voucher_packages?select=id&id=eq." + encodeURIComponent(packageId) + "&active=eq.true");
+      if (!packageCheck.ok) return fail("portal_package_check_failed", 502);
+      if (!(await packageCheck.json()).length) return fail("active_package_not_found", 404);
+      const requestHash = await sha256Hex(requestToken);
+      const saved = await supabaseRequest(env, "/rest/v1/captive_portal_requests?on_conflict=router_id,request_token_hash", {
+        method: "POST",
+        headers: { prefer: "resolution=merge-duplicates,return=representation" },
+        body: JSON.stringify({
+          router_id: routerId, package_id: packageId, request_token_hash: requestHash,
+          payment_phone: phone, status: "pending", updated_at: new Date().toISOString()
+        })
+      });
+      if (!saved.ok) return fail("portal_request_save_failed", 502);
+      const rows = await saved.json();
+      if (!rows[0]) return fail("portal_request_save_failed", 502);
+      return json({ ok: true, request: { package_id: rows[0].package_id, payment_phone: rows[0].payment_phone, status: rows[0].status, created_at: rows[0].created_at } }, 201);
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/portal/request") {
+      const routerId = url.searchParams.get("router_id") || "";
+      const requestToken = (url.searchParams.get("request_token") || "").toLowerCase();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) ||
+          !/^[0-9a-f]{64}$/.test(requestToken)) return fail("invalid_portal_request", 400);
+      const requestHash = await sha256Hex(requestToken);
+      const saved = await supabaseRequest(env, "/rest/v1/captive_portal_requests?select=package_id,payment_phone,status,created_at,voucher_packages(name,price_tzs)&router_id=eq." + encodeURIComponent(routerId) + "&request_token_hash=eq." + requestHash + "&limit=1");
+      if (!saved.ok) return fail("portal_request_lookup_failed", 502);
+      const rows = await saved.json();
+      return json({ ok: true, request: rows[0] || null });
+    }
+
     if (request.method === "GET" && url.pathname === "/api/me") {
       const user = await authenticatedUser(request, env);
       if (!user) return fail("authentication_required", 401);
@@ -584,6 +650,42 @@ export default {
         if (!check.ok) return fail("admin_check_unavailable", 502);
         return json({ ok: true, user: { id: user.id, email: user.email }, is_platform_admin: (await check.json()) === true });
       } catch { return fail("admin_check_unavailable", 502); }
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/portal/requests") {
+      const user = await authenticatedUser(request, env);
+      if (!user) return fail("authentication_required", 401);
+      const adminCheck = await supabaseRequest(env, "/rest/v1/rpc/eam_is_platform_admin", {
+        method: "POST", body: JSON.stringify({ check_user_id: user.id })
+      });
+      if (!adminCheck.ok) return fail("admin_check_unavailable", 502);
+      const isAdmin = (await adminCheck.json()) === true;
+      let routerFilter = "";
+      if (!isAdmin) {
+        const businessesResponse = await supabaseRequest(env, "/rest/v1/businesses?select=id&owner_user_id=eq." + encodeURIComponent(user.id) + "&status=eq.approved");
+        if (!businessesResponse.ok) return fail("business_ownership_check_failed", 502);
+        const businesses = await businessesResponse.json();
+        if (!businesses.length) return json({ ok: true, requests: [] });
+        const businessIds = businesses.map(item => item.id);
+        const routersResponse = await supabaseRequest(env, "/rest/v1/routers?select=id&business_id=in.(" + businessIds.map(encodeURIComponent).join(",") + ")");
+        if (!routersResponse.ok) return fail("router_ownership_check_failed", 502);
+        const routers = await routersResponse.json();
+        if (!routers.length) return json({ ok: true, requests: [] });
+        routerFilter = "&router_id=in.(" + routers.map(item => encodeURIComponent(item.id)).join(",") + ")";
+      }
+      const response = await supabaseRequest(env, "/rest/v1/captive_portal_requests?select=id,router_id,payment_phone,status,created_at,voucher_packages(name,price_tzs),routers!inner(router_name,businesses!inner(name))&status=eq.pending" + routerFilter + "&order=created_at.desc&limit=100");
+      if (!response.ok) return fail("portal_requests_unavailable", 502);
+      const requests = (await response.json()).map(item => {
+        const router = Array.isArray(item.routers) ? item.routers[0] : item.routers;
+        const business = Array.isArray(router?.businesses) ? router.businesses[0] : router?.businesses;
+        const pkg = Array.isArray(item.voucher_packages) ? item.voucher_packages[0] : item.voucher_packages;
+        return {
+          id: item.id, payment_phone: item.payment_phone, status: item.status, created_at: item.created_at,
+          package_name: pkg?.name || "Kifurushi", amount_tzs: pkg?.price_tzs || 0,
+          router_name: router?.router_name || "", business_name: business?.name || ""
+        };
+      });
+      return json({ ok: true, requests });
     }
 
     if (request.method === "GET" && url.pathname === "/api/admin/businesses") {
@@ -707,7 +809,7 @@ export default {
         ":local usageFirst true",
         ":foreach userId in=[/ip hotspot user find] do={",
         "  :local username [/ip hotspot user get $userId name]",
-        "  :if ([:pick $username 0 4] = \"EAM-\") do={",
+        "  :if ([:pick $username 0 3] = \"EAM\") do={",
         "    :local comment [/ip hotspot user get $userId comment]",
         "    :local voucherId \"\"",
         "    :if ([:pick $comment 0 9] = \"EAM-WIFI:\") do={ :set voucherId [:pick $comment 9 [:len $comment]] }",
@@ -742,7 +844,7 @@ export default {
         ":local activeFirst true",
         ":foreach activeId in=[/ip hotspot active find] do={",
         "  :local activeUser [/ip hotspot active get $activeId user]",
-        "  :if ([:pick $activeUser 0 4] = \"EAM-\") do={",
+        "  :if ([:pick $activeUser 0 3] = \"EAM\") do={",
         "    :if (!$activeFirst) do={ :set activeRecords ($activeRecords . \",\" ) }",
         "    :set activeFirst false",
         "    :local activeAddress [/ip hotspot active get $activeId address]",
@@ -1175,9 +1277,15 @@ export default {
       const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
       const deviceToken = typeof body.device_token === "string" ? body.device_token : "";
       const mac = typeof body.mac_address === "string" && body.mac_address.length <= 32 ? body.mac_address : null;
+      const newCodeFormat = /^EAM[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$/.test(code);
+      const oldCodeFormat = /^EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) ||
-          !/^EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code) ||
+          (!newCodeFormat && !oldCodeFormat) ||
           !/^[0-9a-f]{64}$/.test(deviceToken)) return fail("invalid_voucher_request");
+      const dormantExpiry = await supabaseRequest(env, "/rest/v1/rpc/eam_expire_dormant_vouchers", {
+        method: "POST", body: "{}"
+      });
+      if (!dormantExpiry.ok) return fail("voucher_expiry_check_unavailable", 502);
       const codeHash = await sha256Hex(code);
       const deviceHash = await sha256Hex(deviceToken);
       const activated = await supabaseRequest(env, "/rest/v1/rpc/eam_voucher_activate", {
@@ -1235,34 +1343,40 @@ export default {
       const pkg = (await packageResponse.json())[0];
       if (!pkg) return fail("active_package_not_found", 404);
       const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-      const generated = [];
-      const rows = [];
-      for (let i = 0; i < quantity; i++) {
-        const bytes = crypto.getRandomValues(new Uint8Array(16));
-        let part = "";
-        for (const b of bytes) part += alphabet[b & 31];
-        const code = "EAM-" + part.slice(0, 8) + "-" + part.slice(8);
-        const hash = await sha256Hex(code);
-        generated.push({ code, hash });
-        rows.push({
-          business_id: owned.business_id,
-          router_id: routerId,
-          package_id: pkg.id,
-          code_hash: "\\x" + hash,
-          voucher_code: code,
-          code_hint: code.slice(-4),
-          amount_tzs: pkg.price_tzs,
-          time_mode: pkg.time_mode,
-          included_seconds: pkg.included_seconds,
-          validity_seconds: pkg.validity_seconds,
-          status: "unused",
-          created_by: user.id
+      let generated = [];
+      let saved = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        generated = [];
+        const rows = [];
+        for (let i = 0; i < quantity; i++) {
+          const bytes = crypto.getRandomValues(new Uint8Array(10));
+          let part = "";
+          for (const b of bytes) part += alphabet[b & 31];
+          const code = "EAM" + part;
+          const hash = await sha256Hex(code);
+          generated.push({ code, hash });
+          rows.push({
+            business_id: owned.business_id,
+            router_id: routerId,
+            package_id: pkg.id,
+            code_hash: "\\x" + hash,
+            voucher_code: code,
+            code_hint: code.slice(-4),
+            amount_tzs: pkg.price_tzs,
+            time_mode: pkg.time_mode,
+            included_seconds: pkg.included_seconds,
+            validity_seconds: pkg.validity_seconds,
+            status: "unused",
+            created_by: user.id
+          });
+        }
+        saved = await supabaseRequest(env, "/rest/v1/vouchers?select=id", {
+          method: "POST", headers: { prefer: "return=representation" }, body: JSON.stringify(rows)
         });
+        if (saved.ok) break;
+        if (saved.status !== 409) return fail("voucher_creation_failed", 502);
       }
-      const saved = await supabaseRequest(env, "/rest/v1/vouchers?select=id", {
-        method: "POST", headers: { prefer: "return=representation" }, body: JSON.stringify(rows)
-      });
-      if (!saved.ok) return fail("voucher_creation_failed", 502);
+      if (!saved?.ok) return fail("voucher_code_collision_retry_exhausted", 503);
       const savedVouchers = await saved.json();
       if (!Array.isArray(savedVouchers) || savedVouchers.length !== generated.length) {
         return json({ ok: true, count: generated.length, vouchers: generated.map(v => ({ code: v.code })), router_sync_status: "pending", warning: "voucher_saved_router_sync_unconfirmed" }, 201);
