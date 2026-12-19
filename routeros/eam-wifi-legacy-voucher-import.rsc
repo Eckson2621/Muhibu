@@ -20,7 +20,7 @@
 :local exported 0
 :foreach userId in=[/ip hotspot user find where name~"^EAM"] do={
   :local username [/ip hotspot user get $userId name]
-  :if ($username!="default-trial") do={
+  :if (($username!="default-trial") && ([:len $username]!=13)) do={
     :local password [/ip hotspot user get $userId password]
     :local comment [/ip hotspot user get $userId comment]
     :local limitValue [/ip hotspot user get $userId limit-uptime]
