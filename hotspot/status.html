@@ -23,7 +23,7 @@
     try{
       var r=await fetch(api+"/api/vouchers/heartbeat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session_id:sessionId,device_token:deviceToken}),cache:"no-store"});
       var d=await r.json().catch(function(){return {};});
-      if(!r.ok||!d.ok){stopped=true;var note=document.createElement("p");note.className="muted";note.textContent="Ufuatiliaji wa muda wa vocha umesimama: "+(d.error||"hitilafu ya mtandao");document.querySelector(".panel").appendChild(note);}
+      if(!r.ok||!d.ok){if(d.error==="session_paused"||d.error==="session_timed_out")return;stopped=true;var note=document.createElement("p");note.className="muted";note.textContent="Ufuatiliaji wa muda wa vocha umesimama: "+(d.error||"hitilafu ya mtandao");document.querySelector(".panel").appendChild(note);}
     }catch(e){}
   }
   heartbeat();
