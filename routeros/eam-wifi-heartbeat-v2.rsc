@@ -35,7 +35,7 @@
   :if ([:len $token] != 64) do={ :log error "MUHIBU heartbeat: invalid token length"; :return }
 
   # Mark the router online without pulling commands; the separate agent handles commands.
-  :local heartbeatPayload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"heartbeat_only\\\":true}")
+  :local heartbeatPayload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"heartbeat_only\":true}")
   :do {
     :local heartbeatResponse [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/checkin" http-method=post http-header-field="Content-Type: application/json" http-data=$heartbeatPayload check-certificate=yes output=user as-value]
     :if (($heartbeatResponse->"status") != "finished") do={ :error "heartbeat_fetch_not_finished" }
@@ -72,7 +72,7 @@
           :if (($usedTime > 0s) || ($activeJson = "true")) do={
             :if (!$first) do={ :set records ($records . ",") }
             :set first false
-            :set records ($records . "{\\\"voucher_id\\\":\\\"" . $voucherId . "\\\",\\\"username\\\":\\\"" . $username . "\\\",\\\"limit_uptime\\\":\\\"" . $quota . "\\\",\\\"uptime\\\":\\\"" . $used . "\\\",\\\"active_uptime\\\":\\\"" . $activeTime . "\\\",\\\"is_active\\\":" . $activeJson . "}")
+            :set records ($records . "{\"voucher_id\":\"" . $voucherId . "\",\"username\":\"" . $username . "\",\"limit_uptime\":\"" . $quota . "\",\"uptime\":\"" . $used . "\",\"active_uptime\":\"" . $activeTime . "\",\"is_active\":" . $activeJson . "}")
             :set count ($count + 1)
           }
         }
@@ -81,7 +81,7 @@
   }
 
   :if ($count > 0) do={
-    :local usagePayload ("{\\\"router_id\\\":\\\"" . $routerId . "\\\",\\\"token\\\":\\\"" . $token . "\\\",\\\"vouchers\\\":[" . $records . "]}")
+    :local usagePayload ("{\"router_id\":\"" . $routerId . "\",\"token\":\"" . $token . "\",\"vouchers\":[" . $records . "]}")
     :do {
       :local usageResponse [/tool fetch url="https://muhibu.eckson.workers.dev/api/router/vouchers/usage-sync" http-method=post http-header-field="Content-Type: application/json" http-data=$usagePayload check-certificate=yes output=user as-value]
       :if (($usageResponse->"status") != "finished") do={ :error "usage_fetch_not_finished" }
