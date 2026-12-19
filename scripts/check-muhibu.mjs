@@ -5,6 +5,8 @@ const worker = readFileSync("src/index.js", "utf8");
 const migration = readFileSync("migrations/20261216_add_client_data_usage_and_history_pagination.sql", "utf8");
 const counterMigration = readFileSync("migrations/20261216_fix_routeros_session_counter_baselines.sql", "utf8");
 const routerScript = readFileSync("routeros/eam-wifi-active-sync.rsc", "utf8");
+const commandAgent = readFileSync("routeros/eam-wifi-command-agent.rsc", "utf8");
+const legacyDisableMigration = readFileSync("migrations/20261219_disable_legacy_vouchers_by_username.sql", "utf8");
 const usageDocs = readFileSync("docs/mikrotik-voucher-usage-sync.md", "utf8");
 const portal = readFileSync("hotspot/login.html", "utf8");
 const dormantMigration = readFileSync("migrations/20261219_add_portal_requests_and_dormant_expiry.sql", "utf8");
@@ -67,6 +69,9 @@ assert.ok(sessionMigration.includes("session_paused") && sessionMigration.includ
 assert.ok(reconnectExpiryMigration.includes("status = 'paused'") && reconnectExpiryMigration.includes("disconnected_at = null"), "RouterOS reconnect must reset the dormant clock");
 assert.ok(reconnectExpiryMigration.includes("router_active_sessions") && reconnectExpiryMigration.includes("interval '2 minutes'"), "Dormant expiry must not expire a currently online router voucher");
 assert.ok(closeDormantMigration.includes("set status = 'closed'") && closeDormantMigration.includes("from expired e"), "Dormant-expired voucher sessions must be closed");
+assert.ok(legacyDisableMigration.includes("'username', e.username"), "Legacy expiry commands must include the RouterOS username");
+assert.ok(commandAgent.includes("comment=$voucherComment") && commandAgent.includes("where name=$legacyUsername"), "RouterOS command agent must disable legacy usernames and both voucher comment formats");
+assert.ok(worker.includes("legacyUsername") && worker.includes("voucherComment"), "Generated RouterOS command agent must support legacy voucher disable");
 assert.ok(statusPage.includes('d.error==="session_paused"') && statusPage.includes('d.error==="session_timed_out"'), "Status page must retry transient router-confirmed session pauses");
 for (const match of statusPage.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Status page inline JavaScript must parse"); }
 assert.ok(dormantMigration.includes("'voucher_disable'"), "Dormant expiry must queue MikroTik voucher disable commands");
