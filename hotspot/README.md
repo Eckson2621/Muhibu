@@ -60,3 +60,5 @@ The EAM-WIFI dashboard now validates the longer command-sync script and shows **
 - The Worker now reads new voucher usage from `voucher_sessions` and matches usernames using `voucher_code`, so the new unhyphenated code format remains visible even before the older usage-sync script is refreshed.
 
 - If the command-agent script on MikroTik is older, re-import `routeros/eam-wifi-command-agent.rsc` as well. It reads the current token from the existing heartbeat script and supports both UUID comment formats plus username fallback for imported legacy vouchers; it does not rotate the pairing token.
+
+- The one-time legacy import endpoint skips both native MUHIBU code formats (`EAM` plus 10 characters and the old `EAM-XXXXXXXX-XXXXXXXX`) so native vouchers are not duplicated into the legacy table.
