@@ -72,6 +72,7 @@ for (const match of statusPage.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) {
 assert.ok(dormantMigration.includes("'voucher_disable'"), "Dormant expiry must queue MikroTik voucher disable commands");
 assert.ok(wrangler.includes('crons = ["*/5 * * * *"]'), "Cloudflare cron must run the dormant-expiry job");
 assert.ok(worker.includes("setupDashboardTabs") && worker.includes("dashboardNav"), "Dashboard sections must use compact tab navigation");
+assert.ok(worker.includes('nav.dataset.active||"clientStatusPanel"'), "Online/offline customer status must remain the first visible dashboard section");
 assert.ok(worker.includes("togglePassword") && worker.includes("aria-pressed"), "System login must provide an accessible password visibility toggle");
 assert.ok(worker.includes("[:pick $username 0 3] =") && worker.includes('"EAM"'), "Generated RouterOS sync must recognize new EAM voucher usernames");
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
