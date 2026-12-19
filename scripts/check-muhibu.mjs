@@ -74,6 +74,7 @@ assert.ok(closeDormantMigration.includes("set status = 'closed'") && closeDorman
 assert.ok(legacyDisableMigration.includes("'username', e.username"), "Legacy expiry commands must include the RouterOS username");
 assert.ok(commandAgent.includes("comment=$voucherComment") && commandAgent.includes("where name=$legacyUsername"), "RouterOS command agent must disable legacy usernames and both voucher comment formats");
 assert.ok(worker.includes("legacyUsername") && worker.includes("voucherComment"), "Generated RouterOS command agent must support legacy voucher disable");
+assert.ok(worker.includes("skippedNative") && worker.includes("EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}"), "Legacy importer must not duplicate old native EAM vouchers");
 assert.ok(statusPage.includes('d.error==="session_paused"') && statusPage.includes('d.error==="session_timed_out"'), "Status page must retry transient router-confirmed session pauses");
 for (const match of statusPage.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Status page inline JavaScript must parse"); }
 assert.ok(dormantMigration.includes("'voucher_disable'"), "Dormant expiry must queue MikroTik voucher disable commands");
