@@ -114,16 +114,22 @@
             }
           }
 
-          :local existing [/ip hotspot user find where comment=$voucherId]
+          :local voucherComment ("EAM-WIFI:" . $voucherId)
+          :local existing [/ip hotspot user find where comment=$voucherComment]
+          :if ([:len $existing]=0) do={ :set existing [/ip hotspot user find where comment=$voucherId] }
           :if ([:len $existing]=0) do={
-            /ip hotspot user add name=$username password=$password server=all profile=default limit-uptime=$limit comment=$voucherId
+            /ip hotspot user add name=$username password=$password server=all profile=default limit-uptime=$limit comment=$voucherComment
           } else={
             :local existingId [:pick $existing 0]
             /ip hotspot user set $existingId name=$username password=$password server=all profile=default limit-uptime=$limit disabled=no
           }
         } else={
           :if ($commandType="voucher_disable") do={
-            :local matches [/ip hotspot user find where comment=$voucherId]
+            :local voucherComment ("EAM-WIFI:" . $voucherId)
+            :local matches [/ip hotspot user find where comment=$voucherComment]
+            :if ([:len $matches]=0) do={ :set matches [/ip hotspot user find where comment=$voucherId] }
+            :local legacyUsername ($commandPayload->"username")
+            :if ([:len $matches]=0 && [:typeof $legacyUsername]="str" && [:len $legacyUsername]>0) do={ :set matches [/ip hotspot user find where name=$legacyUsername] }
             :foreach userId in=$matches do={
               :local username [/ip hotspot user get $userId name]
               :local activeIds [/ip hotspot active find where user=$username]
@@ -134,7 +140,11 @@
             }
           } else={
             :if ($commandType="voucher_remove") do={
-              :local removeMatches [/ip hotspot user find where comment=$voucherId]
+              :local removeComment ("EAM-WIFI:" . $voucherId)
+              :local removeMatches [/ip hotspot user find where comment=$removeComment]
+              :if ([:len $removeMatches]=0) do={ :set removeMatches [/ip hotspot user find where comment=$voucherId] }
+              :local legacyUsername ($commandPayload->"username")
+              :if ([:len $removeMatches]=0 && [:typeof $legacyUsername]="str" && [:len $legacyUsername]>0) do={ :set removeMatches [/ip hotspot user find where name=$legacyUsername] }
               :foreach removeId in=$removeMatches do={
                 :local removeName [/ip hotspot user get $removeId name]
                 :local removeActive [/ip hotspot active find where user=$removeName]
