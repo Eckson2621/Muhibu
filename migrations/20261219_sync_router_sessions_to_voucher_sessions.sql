@@ -155,5 +155,7 @@ end;
 $function$
 
 
+;
+
 revoke all on function public.eam_voucher_heartbeat(uuid,text) from public, anon, authenticated;
 grant execute on function public.eam_voucher_heartbeat(uuid,text) to service_role;
