@@ -6,11 +6,16 @@ const migration = readFileSync("migrations/20261216_add_client_data_usage_and_hi
 const sessionMigration = readFileSync("migrations/20261216_fix_routeros_session_counter_baselines.sql", "utf8");
 const routerScript = readFileSync("routeros/eam-wifi-active-sync.rsc", "utf8");
 const usageDocs = readFileSync("docs/mikrotik-voucher-usage-sync.md", "utf8");
+const portal = readFileSync("hotspot/login.html", "utf8");
+const dormantMigration = readFileSync("migrations/20261219_add_portal_requests_and_dormant_expiry.sql", "utf8");
+const wrangler = readFileSync("wrangler.toml", "utf8");
 
 for (const route of [
   "/api/router/active-sessions",
   "/api/router/vouchers/usage-sync",
-  "/api/vouchers"
+  "/api/vouchers",
+  "/api/portal/request",
+  "/api/portal/requests"
 ]) assert.ok(worker.includes(route), `Missing API route: ${route}`);
 
 for (const field of ["bytes_in", "bytes_out"]) {
@@ -37,4 +42,18 @@ assert.ok(worker.includes("RouterOS ndiyo chanzo cha muda uliobaki"), "The UI mu
 assert.ok(worker.includes("limit-uptime=$limitText"), "New RouterOS vouchers must enforce their uptime quota on the router");
 
 
-console.log("MUHIBU checks passed: Worker syntax, session traffic counters, date-filtered history pagination, CSV export, and monotonic history persistence.");
+assert.ok(worker.includes('const code = "EAM" + part'), "New voucher generator must use EAM + 10 unhyphenated characters");
+assert.ok(worker.includes("const newCodeFormat = /^EAM"), "Worker must validate the new voucher format");
+assert.ok(worker.includes("const oldCodeFormat = /^EAM-"), "Worker must preserve legacy EAM- voucher compatibility");
+assert.ok(portal.includes("EAM[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}"), "Captive portal must accept new EAM + 10 codes");
+assert.ok(portal.includes("EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}"), "Captive portal must preserve old voucher codes");
+assert.ok(portal.includes("paymentPhoneForm") && portal.includes("Cash mkononi"), "Portal must provide separate mobile-payment and cash flows");
+assert.ok(portal.includes("localStorage") && portal.includes("/api/portal/request"), "Portal must save and restore mobile-payment progress");
+assert.ok(worker.includes("eam_expire_dormant_vouchers") && worker.includes("async scheduled"), "Worker must schedule dormant voucher expiry");
+assert.ok(dormantMigration.includes("interval '72 hours'") && dormantMigration.includes("active_sync_at >= v_now - interval '2 minutes'"), "Dormant expiry must use 72 hours and fresh router snapshots");
+assert.ok(dormantMigration.includes("'voucher_disable'"), "Dormant expiry must queue MikroTik voucher disable commands");
+assert.ok(wrangler.includes('crons = ["*/5 * * * *"]'), "Cloudflare cron must run the dormant-expiry job");
+assert.ok(worker.includes("setupDashboardTabs") && worker.includes("dashboardNav"), "Dashboard sections must use compact tab navigation");
+assert.ok(worker.includes("togglePassword") && worker.includes("aria-pressed"), "System login must provide an accessible password visibility toggle");
+assert.ok(worker.includes('[:pick $username 0 3] = \\"EAM\\"'), "Generated RouterOS sync must recognize new EAM voucher usernames");
+console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
