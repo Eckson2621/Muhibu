@@ -49,6 +49,7 @@ assert.ok(portal.includes("EAM[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}"), "Captive
 assert.ok(portal.includes("EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}"), "Captive portal must preserve old voucher codes");
 assert.ok(portal.includes("paymentPhoneForm") && portal.includes("Cash mkononi"), "Portal must provide separate mobile-payment and cash flows");
 assert.ok(portal.includes("localStorage") && portal.includes("/api/portal/request"), "Portal must save and restore mobile-payment progress");
+for (const match of portal.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Captive portal inline JavaScript must parse"); }
 assert.ok(worker.includes("eam_expire_dormant_vouchers") && worker.includes("async scheduled"), "Worker must schedule dormant voucher expiry");
 assert.ok(dormantMigration.includes("interval '72 hours'") && dormantMigration.includes("active_sync_at >= v_now - interval '2 minutes'"), "Dormant expiry must use 72 hours and fresh router snapshots");
 assert.ok(dormantMigration.includes("'voucher_disable'"), "Dormant expiry must queue MikroTik voucher disable commands");
