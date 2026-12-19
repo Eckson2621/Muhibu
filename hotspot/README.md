@@ -4,7 +4,7 @@ This folder contains the first RouterOS Hotspot login-page template for EAM-WIFI
 
 ## What it does
 - Displays a responsive Swahili EAM-WIFI voucher login page.
-- Submits the voucher code as both Hotspot username and password (matching newly generated EAM-WIFI vouchers).
+- Submits new `EAM` + 10-character codes and legacy `EAM-XXXXXXXX-XXXXXXXX` codes as both Hotspot username and password.
 - Supports RouterOS HTTP-CHAP when the standard MikroTik \`md5.js\` file is present.
 - Displays RouterOS session status and logout link.
 
@@ -30,7 +30,7 @@ The one-field voucher form sends the same code as username and password. This ma
 - New EAM-WIFI voucher codes are validated against Supabase before MikroTik receives the login credentials.
 - The browser device token is random and stored locally on the customer device; the session ID is stored after activation.
 - The status popup sends a heartbeat every 45 seconds and closes the EAM-WIFI session when the customer uses the logout link.
-- Older voucher formats that do not match the new `EAM-XXXXXXXX-XXXXXXXX` format continue to use MikroTik's direct login path.
+- New codes use `EAM` followed by 10 unhyphenated characters. Existing `EAM-XXXXXXXX-XXXXXXXX` codes remain API-compatible; other legacy formats continue to use MikroTik's direct login path.
 - Keep the MikroTik Hotspot status popup enabled so the status page remains open while the customer is connected. RouterOS `limit-uptime` remains the local enforcement mechanism for uptime packages.
 - For another router, generate a matching `eam-config.js` with that router's registered UUID. Do not reuse Router 1's UUID on a different router.
 - This browser heartbeat is an additional usage/session record; it is not a substitute for verifying RouterOS active-user state. Test with a single voucher before customer rollout.
@@ -38,3 +38,12 @@ The one-field voucher form sends the same code as username and password. This ma
 
 ## Router command-sync update
 The EAM-WIFI dashboard now validates the longer command-sync script and shows **Sasisha amri za MikroTik** for an already-online router. This action rotates the router pairing token. It must only be used when ready to install the newly generated `.rsc` on that same router; the previous token stops working immediately after rotation. Do not generate the update and leave the old script installed. After import, verify the router returns online and the queued voucher commands change from pending to acknowledged in the dashboard/Supabase before giving vouchers to customers.
+
+
+## Customer captive-portal payment flow
+- Customers select a package, then choose **Lipa kwa simu** or **Cash mkononi**.
+- Mobile payment displays the amount and Airtel Lipa instructions, asks for the payer's phone number, and saves the request server-side using a random browser request token. The customer then waits for manual payment verification and a voucher sent by SMS/WhatsApp.
+- Cash customers go directly to voucher entry without mobile-payment instructions or a phone-number form.
+- The portal restores a saved mobile-payment request when the same browser storage remains available. Clearing browser site data removes the local recovery token.
+- Expired vouchers display **Vocha hii imeisha muda.** and offer a route back to package selection.
+- Cloudflare Worker deploy does not upload this HTML to MikroTik. Back up the Hotspot directory and upload the updated portal files manually before customer rollout.
