@@ -58,3 +58,5 @@ The EAM-WIFI dashboard now validates the longer command-sync script and shows **
 ## Router update without rotating the pairing token
 - If the router's active-sync scheduler is missing or old, import `routeros/eam-wifi-active-sync.rsc`. It reads the existing token from `eam-wifi-heartbeat`, sends the complete active-user list every 30 seconds including an empty list, and does not rotate the pairing token.
 - The Worker now reads new voucher usage from `voucher_sessions` and matches usernames using `voucher_code`, so the new unhyphenated code format remains visible even before the older usage-sync script is refreshed.
+
+- If the command-agent script on MikroTik is older, re-import `routeros/eam-wifi-command-agent.rsc` as well. It reads the current token from the existing heartbeat script and supports both UUID comment formats plus username fallback for imported legacy vouchers; it does not rotate the pairing token.
