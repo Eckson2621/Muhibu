@@ -16,144 +16,150 @@ main{width:min(760px,100%);margin:auto;padding:20px 14px 38px}.top{display:flex;
 label{display:block;font-size:13px;color:var(--muted);margin:0 0 8px}.code{width:100%;border:1px solid #47738d;background:#061a2b;color:#fff;border-radius:14px;padding:16px;font-size:19px;letter-spacing:2px;text-align:center;outline:none;text-transform:uppercase}.code:focus{border-color:var(--mint);box-shadow:0 0 0 3px #43e0c022}.submit{width:100%;border:0;border-radius:14px;padding:15px;margin-top:12px;background:linear-gradient(90deg,#43e0c0,#39a9ff);color:#052238;font-size:16px;font-weight:900;letter-spacing:.5px}.submit:disabled{opacity:.6}.hint{font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0}.error{display:none;background:#512c3b;color:#ffe5ed;border:1px solid #a84e69;padding:11px;border-radius:11px;font-size:13px;margin-bottom:12px}.support-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.support-item{border:1px solid #32617b;border-radius:14px;padding:13px;background:#0a2033}.support-item small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.support-item b{font-size:15px;overflow-wrap:anywhere}.action{display:inline-block;text-decoration:none;text-align:center;margin-top:10px;padding:10px 12px;border-radius:10px;background:#164e61;color:#e9fffb;font-weight:bold;font-size:12px}.payment{border-color:#8a7139;background:linear-gradient(145deg,#342d1c,#122b3e)}.payment b{color:var(--gold)}footer{text-align:center;color:#91adbf;font-size:11px;padding:12px 5px}
 @media(max-width:390px){.packages{grid-template-columns:1fr}.support-grid{grid-template-columns:1fr}.panel{padding:15px}}
 </style>
+
+<style>
+.hidden{display:none!important}.choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choice-btn{width:100%;border:1px solid #32617b;border-radius:14px;padding:15px;background:#0a2033;color:#f4fbff;font-weight:900}.choice-btn.primary{background:linear-gradient(90deg,#43e0c0,#39a9ff);color:#052238;border:0}.package{width:100%;text-align:left;color:#f4fbff;cursor:pointer;font:inherit}.package.selected{border-color:var(--mint);box-shadow:0 0 0 2px #43e0c044}.payment-amount{font-size:25px;color:var(--gold);font-weight:900;margin:8px 0}.phone-input{width:100%;border:1px solid #47738d;background:#061a2b;color:#fff;border-radius:12px;padding:14px;font-size:17px}.waiting{border:1px solid #32617b;background:#0a2033;border-radius:13px;padding:13px;color:#d8f5ee;line-height:1.5}.support-links{display:flex;gap:8px;flex-wrap:wrap}.support-links a{flex:1}
+@media(max-width:390px){.choice-grid{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
-  <main>
+<main>
 <header class="top"><div class="logo">E</div><div class="brand"><h1>EAM-WIFI</h1><p>INTERNET YA KASI · UNGANISHO RAHISI</p></div></header>
-<div class="ticker"><span>✨ KARIBU EAM-WIFI ✨ Nunua kifurushi chako, weka vocha na uanze kufurahia intaneti. Asante kwa kutuchagua! ✨</span></div>
-<section class="hero"><h2>Karibu kwenye EAM-WIFI</h2><p>Chagua kifurushi kinachokufaa, pata vocha kisha iandike hapa chini ili uunganishwe na intaneti.</p></section>
-<section class="panel"><h3 class="heading"><i class="dot"></i> VIFURUSHI VYA INTERNET</h3><div id="packages" class="packages"><div class="loading">Inapakia vifurushi…</div></div><p class="hint">Bei na muda huonyeshwa kulingana na vifurushi vilivyo hai kwenye mfumo wa MUHIBU.</p></section>
-<section class="panel"><h3 class="heading"><i class="dot"></i> INGIZA VOCHA YAKO</h3>
-<div id="errorBox" class="error">$(error)</div><div id="apiError" class="error" role="alert"></div>
+<div class="ticker"><span>✨ KARIBU EAM-WIFI ✨ Chagua kifurushi chako na upate intaneti kwa urahisi. ✨</span></div>
+<section class="hero"><h2>Karibu kwenye EAM-WIFI</h2><p>Chagua kifurushi, lipa kwa simu au cash mkononi, kisha tumia vocha yako.</p></section>
+
+<section class="panel" id="packagePanel">
+<h3 class="heading"><i class="dot"></i> VIFURUSHI VYA INTERNET</h3>
+<div id="packages" class="packages"><div class="loading">Inapakia vifurushi…</div></div>
+<div id="portalNotice" class="error" role="alert"></div>
+<p class="hint">Chagua kifurushi kimoja ili kuendelea.</p>
+</section>
+
+<section class="panel hidden" id="paymentChoicePanel">
+<h3 class="heading"><i class="dot"></i> CHAGUA NJIA YA MALIPO</h3>
+<div id="selectedPackageSummary" class="waiting"></div>
+<div class="choice-grid" style="margin-top:12px">
+<button id="mobilePayChoice" class="choice-btn primary" type="button">LIPA KWA SIMU</button>
+<button id="cashPayChoice" class="choice-btn" type="button">CASH MKONONI</button>
+</div>
+<button id="backToPackages" class="action" type="button">BADILI KIFURUSHI</button>
+</section>
+
+<section class="panel hidden" id="mobilePaymentPanel">
+<h3 class="heading"><i class="dot"></i> MAELEKEZO YA MALIPO</h3>
+<div id="mobilePackageSummary" class="waiting"></div>
+<div class="support-grid" style="margin-top:12px">
+<div class="support-item payment"><small>LIPA KWA AIRTEL LIPA</small><b>653740570</b><div class="hint">Jina: Eckson Mwampaja</div></div>
+<div class="support-item"><small>HUDUMA KWA WATEJA</small><b>0613 794 448</b><div class="hint">ECKSON AMULIKE MWAMPAJA</div></div>
+</div>
+<p class="hint">Lipa kiasi kilichoonyeshwa kwa namba hii. Hakikisha jina la mpokeaji ni Eckson Mwampaja. Usishiriki PIN yako ya Airtel Money.</p>
+<form id="paymentPhoneForm">
+<label for="paymentPhone">Namba ya simu uliyotumia kulipia</label>
+<input id="paymentPhone" class="phone-input" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="Mfano: 07XXXXXXXX" required>
+<button id="continuePayment" class="submit" type="submit">ENDELEA</button>
+</form>
+<div class="support-links"><a class="action" href="tel:+255613794448">PIGA SIMU</a><a class="action" href="https://wa.me/255613794448" target="_blank" rel="noopener">WHATSAPP</a></div>
+<button id="cashBack" class="action" type="button">RUDI</button>
+</section>
+
+<section class="panel hidden" id="voucherPanel">
+<h3 class="heading"><i class="dot"></i> INGIZA VOCHA YAKO</h3>
+<div id="errorBox" class="error">$(error)</div>
+<div id="apiError" class="error" role="alert"></div>
+<div id="waitingNotice" class="waiting" aria-live="polite"></div>
 <form name="login" action="$(link-login-only)" method="post" $(if chap-id) onsubmit="return doLogin()" $(endif)>
 <input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true">
-<label for="voucher">Namba ya vocha</label><input id="voucher" class="code" name="username" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EAM-XXXXXXXX-XXXXXXXX" maxlength="40" required>
-<input id="password" name="password" type="hidden"><button id="connect" class="submit" type="submit">UNGANISHA KWENYE INTERNET</button></form>
-<p class="hint">Andika vocha uliyopewa. Huhitaji username na password tofauti.</p></section>
-<section class="panel"><h3 class="heading"><i class="dot"></i> MALIPO NA MSAADA</h3>
-<div class="support-grid"><div class="support-item payment"><small>LIPA KWA AIRTEL LIPA</small><b>653740570</b><div class="hint">Jina la mpokeaji: Eckson Mwampaja</div></div>
-<div class="support-item"><small>HUDUMA KWA WATEJA</small><b>0613 794 448</b><div class="hint">ECKSON AMULIKE MWAMPAJA</div><a class="action" href="tel:+255613794448">PIGA SIMU</a></div></div>
-<p class="hint">Kwa malipo ukiwa hapo hapo ulipo, tumia Airtel Lipa namba 653740570. Hakikisha jina la mpokeaji ni Eckson Mwampaja. Hifadhi ujumbe wa muamala kisha wasiliana nasi ili upokee vocha yako. Usishiriki PIN yako ya Airtel Money.</p>
-<a class="action" href="https://wa.me/255613794448?text=Habari%20EAM-WIFI%2C%20nahitaji%20msaada%20wa%20vocha." target="_blank" rel="noopener">WASILIANA KWA WHATSAPP</a></section>
+<label for="voucher">Namba ya vocha</label>
+<input id="voucher" class="code" name="username" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EAMXXXXXXXXXX" maxlength="40" required>
+<input id="password" name="password" type="hidden">
+<button id="connect" class="submit" type="submit">UNGANISHA KWENYE INTERNET</button>
+</form>
+<p class="hint">Vocha ndiyo username na password. Iandike kama ulivyotumiwa.</p>
+<button id="buyAnotherVoucher" class="action hidden" type="button">PATA VOCHA NYINGINE</button>
+<button id="voucherBack" class="action" type="button">RUDI KWENYE VIFURUSHI</button>
+</section>
 <footer>© EAM-WIFI · Powered by EAM VENTURES</footer>
 </main>
-  <script src="/eam-config.js"></script>
-  <script>
+<script src="/eam-config.js"></script>
+<script>
 (function(){
- const box=document.getElementById("packages");
- function formatTime(s){s=Number(s||0);if(!s)return "Muda maalumu";const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);let a=[];if(d)a.push(d+" siku");if(h)a.push(h+" saa");if(m&&!d)a.push(m+" dakika");return a.join(" ");}
- fetch("https://muhibu.eckson.workers.dev/api/packages",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("fetch");return r.json()}).then(data=>{
-  const rows=Array.isArray(data.packages)?data.packages:[];box.innerHTML="";
-  if(!rows.length){box.innerHTML='<div class="loading">Vifurushi havipatikani kwa sasa. Tafadhali wasiliana na huduma kwa wateja.</div>';return;}
-  rows.forEach(p=>{const card=document.createElement("div");card.className="package";const name=document.createElement("b");name.textContent=p.name||p.code||"Kifurushi";const price=document.createElement("strong");price.textContent="TSh "+Number(p.price_tzs||0).toLocaleString("en-US");const time=document.createElement("small");time.textContent=formatTime(p.included_seconds);card.append(name,price,time);box.append(card);});
- }).catch(()=>{box.innerHTML='<div class="loading">Imeshindikana kupakia vifurushi. Tafadhali wasiliana na huduma kwa wateja.</div>';});
+ const config=window.EAM_WIFI_CONFIG||{};
+ const apiBase=config.apiBase||"https://muhibu.eckson.workers.dev";
+ const routerId=config.routerId||"";
+ const packagesBox=document.getElementById("packages");
+ const packagePanel=document.getElementById("packagePanel");
+ const choicePanel=document.getElementById("paymentChoicePanel");
+ const mobilePanel=document.getElementById("mobilePaymentPanel");
+ const voucherPanel=document.getElementById("voucherPanel");
+ const notice=document.getElementById("portalNotice");
+ const stateKey="eam_wifi_portal_request_"+routerId;
+ let packages=[],selectedPackage=null,requestToken="";
+ function showNotice(message){notice.textContent=message;notice.style.display="block"}
+ function clearNotice(){notice.textContent="";notice.style.display="none"}
+ function formatTime(seconds){let s=Number(seconds||0);if(!s)return "Muda maalumu";const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);const parts=[];if(d)parts.push(d+" siku");if(h)parts.push(h+" saa");if(m&&!d)parts.push(m+" dakika");return parts.join(" ")}
+ function getToken(){try{requestToken=localStorage.getItem(stateKey+"_token")||""}catch(e){}if(!/^[0-9a-f]{64}$/.test(requestToken)){const match=document.cookie.match(/(?:^|; )eam_wifi_portal_request=([0-9a-f]{64})/);requestToken=match?match[1]:""}return requestToken}
+ function saveToken(){if(!/^[0-9a-f]{64}$/.test(requestToken)){const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);requestToken=Array.from(bytes).map(b=>b.toString(16).padStart(2,"0")).join("")}try{localStorage.setItem(stateKey+"_token",requestToken)}catch(e){}document.cookie="eam_wifi_portal_request="+requestToken+"; Max-Age=2592000; Path=/; SameSite=Lax; Secure";if(!getToken())throw new Error("Kifaa hakijahifadhi taarifa za ombi. Ruhusu hifadhi ya tovuti kisha jaribu tena.")}
+ function saveLocalState(state){try{localStorage.setItem(stateKey,JSON.stringify(state))}catch(e){}}
+ function readLocalState(){try{return JSON.parse(localStorage.getItem(stateKey)||"null")}catch(e){return null}}
+ function setVisible(which){packagePanel.classList.toggle("hidden",which!=="packages");choicePanel.classList.toggle("hidden",which!=="choice");mobilePanel.classList.toggle("hidden",which!=="mobile");voucherPanel.classList.toggle("hidden",which!=="voucher")}
+ function packageSummary(p){return (p.name||p.code||"Kifurushi")+" · TSh "+Number(p.price_tzs||0).toLocaleString("en-US")+" · "+formatTime(p.included_seconds)}
+ function choosePackage(p){selectedPackage=p;clearNotice();document.getElementById("selectedPackageSummary").textContent=packageSummary(p);setVisible("choice")}
+ function showVoucher(mode,phone){setVisible("voucher");document.getElementById("apiError").style.display="none";document.getElementById("buyAnotherVoucher").classList.add("hidden");document.getElementById("waitingNotice").textContent=mode==="mobile"?"Taarifa za ombi lako zimehifadhiwa. Subiri malipo yahakikiwe; utatumiwa vocha kwa SMS au WhatsApp. Ukiipokea, iingize hapa. Namba ya mawasiliano: "+phone:"Umechagua Cash mkononi. Baada ya kulipa na kupewa vocha, iingize hapa.";document.getElementById("voucher").focus()}
+ function renderPackages(){packagesBox.innerHTML="";if(!packages.length){packagesBox.textContent="Vifurushi havipatikani kwa sasa.";return}packages.forEach(p=>{const card=document.createElement("button");card.type="button";card.className="package";card.dataset.packageId=p.id;const name=document.createElement("b");name.textContent=p.name||p.code||"Kifurushi";const price=document.createElement("strong");price.textContent="TSh "+Number(p.price_tzs||0).toLocaleString("en-US");const time=document.createElement("small");time.textContent=formatTime(p.included_seconds);card.append(name,price,time);card.addEventListener("click",()=>choosePackage(p));packagesBox.append(card)})}
+ async function restoreRequest(){requestToken=getToken();const cached=readLocalState();if(cached&&cached.request_token===requestToken){selectedPackage=packages.find(p=>p.id===cached.package_id)||null;if(selectedPackage){document.getElementById("paymentPhone").value=cached.payment_phone||"";document.getElementById("mobilePackageSummary").textContent=packageSummary(selectedPackage);showVoucher("mobile",cached.payment_phone||"");}}
+  if(!requestToken||!routerId)return;
+  try{const response=await fetch(apiBase+"/api/portal/request?router_id="+encodeURIComponent(routerId)+"&request_token="+encodeURIComponent(requestToken),{cache:"no-store"});const data=await response.json().catch(()=>({}));if(response.ok&&data.request){const request=data.request;selectedPackage=packages.find(p=>p.id===request.package_id)||null;if(selectedPackage){const pkg=request.voucher_packages||{};document.getElementById("mobilePackageSummary").textContent=(pkg.name||selectedPackage.name)+" · TSh "+Number(pkg.price_tzs||selectedPackage.price_tzs).toLocaleString("en-US");document.getElementById("paymentPhone").value=request.payment_phone;saveLocalState({request_token:requestToken,package_id:request.package_id,payment_phone:request.payment_phone});showVoucher("mobile",request.payment_phone)}}}catch(e){console.warn("MUHIBU portal request restore:",e)}
+ }
+ packagesBox.innerHTML='<div class="loading">Inapakia vifurushi…</div>';
+ fetch(apiBase+"/api/packages",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("packages");return r.json()}).then(data=>{packages=Array.isArray(data.packages)?data.packages:[];renderPackages();restoreRequest()}).catch(()=>{packagesBox.textContent="Vifurushi havijapatikana. Tafadhali jaribu tena."});
+ document.getElementById("mobilePayChoice").onclick=()=>{if(!selectedPackage)return;document.getElementById("mobilePackageSummary").textContent=packageSummary(selectedPackage);setVisible("mobile")};
+ document.getElementById("cashPayChoice").onclick=()=>{if(!selectedPackage)return;showVoucher("cash","")};
+ document.getElementById("backToPackages").onclick=()=>setVisible("packages");
+ document.getElementById("cashBack").onclick=()=>setVisible("choice");
+ document.getElementById("voucherBack").onclick=()=>setVisible("packages");
+ document.getElementById("buyAnotherVoucher").onclick=()=>{try{localStorage.removeItem(stateKey);localStorage.removeItem(stateKey+"_token")}catch(e){}document.cookie="eam_wifi_portal_request=; Max-Age=0; Path=/; SameSite=Lax; Secure";requestToken="";selectedPackage=null;document.getElementById("voucher").value="";clearNotice();setVisible("packages")};
+ document.getElementById("paymentPhoneForm").addEventListener("submit",async event=>{event.preventDefault();if(!selectedPackage||!routerId){showNotice("Kifurushi au router haijatambuliwa. Tafadhali pakia ukurasa upya.");return}const phone=document.getElementById("paymentPhone").value.trim();const digits=phone.replace(/\D/g,"");if(digits.length<7||digits.length>15){showNotice("Weka namba sahihi ya simu uliyotumia kulipia.");return}const button=document.getElementById("continuePayment");button.disabled=true;button.textContent="INAHIFADHI OMBI…";try{saveToken();const state={request_token:requestToken,package_id:selectedPackage.id,payment_phone:phone};saveLocalState(state);const response=await fetch(apiBase+"/api/portal/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:routerId,package_id:selectedPackage.id,request_token:requestToken,payment_phone:phone})});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok)throw new Error(data.error||"Imeshindikana kuhifadhi ombi.");showVoucher("mobile",phone)}catch(error){showNotice(error.message||"Imeshindikana kuhifadhi ombi. Jaribu tena.")}finally{button.disabled=false;button.textContent="ENDELEA"}});
 })();
 </script>
 <script>
-    var eamLoginBusy=false;
-    function eamShowError(message){
-      var box=document.getElementById("apiError");
-      box.textContent=message;
-      box.style.display="block";
-      var button=document.getElementById("connect");
-      button.disabled=false;button.textContent="JARIBU TENA";
-      eamLoginBusy=false;
-    }
-    function eamDeviceToken(){
-      var key="eam_wifi_device_token";
-      var token="";
-      try{token=localStorage.getItem(key)||"";}catch(e){}
-      if(!/^[0-9a-f]{64}$/.test(token)){
-        var bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
-        token=Array.from(bytes).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
-        try{localStorage.setItem(key,token);if(localStorage.getItem(key)!==token)throw new Error("storage_unavailable");}
-        catch(e){throw new Error("Kifaa hakihifadhi taarifa za session. Ruhusu local storage kisha jaribu tena.");}
-      }
-      return token;
-    }
-    async function eamActivateVoucher(code){
-      if(!/^EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code))return {legacy:true};
-      var config=window.EAM_WIFI_CONFIG||{};
-      if(!config.routerId)throw new Error("Taarifa za router hazijawekwa kwenye captive portal.");
-      var response=await fetch((config.apiBase||"https://muhibu.eckson.workers.dev")+"/api/vouchers/activate",{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({router_id:config.routerId,code:code,device_token:eamDeviceToken(),mac_address:"$(mac)"})
-      });
-      var data=await response.json().catch(function(){return {};});
-      if(!response.ok||!data.ok){
-        var errors={
-          invalid_voucher:"Vocha haijatambuliwa. Hakikisha umeandika namba sahihi.",
-          voucher_expired:"Muda wa vocha hii umeisha.",
-          voucher_revoked:"Vocha hii imefutwa na msimamizi.",
-          voucher_exhausted:"Muda wa matumizi ya vocha hii umeisha.",
-          voucher_time_exhausted:"Muda wa matumizi ya vocha hii umeisha.",
-          voucher_bound_to_another_device:"Vocha hii tayari imefungwa kwenye kifaa kingine.",
-          voucher_already_in_use:"Vocha hii inatumika kwenye kifaa kingine.",
-          router_not_authorized:"Router haijaidhinishwa kutumia vocha za mfumo."
-        };
-        throw new Error(errors[data.error]||"Imeshindikana kuthibitisha vocha. Jaribu tena au wasiliana na msimamizi.");
-      }
-      try{localStorage.setItem("eam_wifi_session_id",data.session_id);if(localStorage.getItem("eam_wifi_session_id")!==data.session_id)throw new Error("storage_unavailable");}
-      catch(e){throw new Error("Imeshindikana kuhifadhi session kwenye kifaa. Washa local storage kisha jaribu tena.");}
-      return data;
-    }
-    function eamContinueLogin(code){
-      eamActivateVoucher(code).then(function(){
-        if(window.eamChapMode){
-          document.sendin.username.value=code;
-          document.sendin.password.value=hexMD5("$(chap-id)"+code+"$(chap-challenge)");
-          document.sendin.submit();
-        }else{
-          document.getElementById("password").value=code;
-          document.forms.login.submit();
-        }
-      }).catch(function(error){eamShowError(error.message||"Imeshindikana kuunganisha.");});
-    }
-    function doLogin(){
-      if(eamLoginBusy)return false;
-      var code=document.getElementById("voucher").value.trim().toUpperCase();
-      if(!code)return false;
-      eamLoginBusy=true;
-      document.getElementById("voucher").value=code;
-      document.getElementById("connect").disabled=true;
-      document.getElementById("connect").textContent="INATHIBITISHA VOCHA…";
-      eamContinueLogin(code);
-      return false;
-    }
-  </script>
-  $(if chap-id)
-  <script>window.eamChapMode=true;</script>
-  <form name="sendin" action="$(link-login-only)" method="post" style="display:none">
-    <input type="hidden" name="username">
-    <input type="hidden" name="password">
-    <input type="hidden" name="dst" value="$(link-orig)">
-    <input type="hidden" name="popup" value="true">
-  </form>
-  <script src="/md5.js"></script>
-
-  $(else)
-  <script>
-    window.eamChapMode=false;
-    document.forms.login.addEventListener("submit",function(event){
-      if(eamLoginBusy){event.preventDefault();return;}
-      event.preventDefault();
-      var code=document.getElementById("voucher").value.trim().toUpperCase();
-      if(!code)return;
-      eamLoginBusy=true;
-      document.getElementById("voucher").value=code;
-      document.getElementById("connect").disabled=true;
-      document.getElementById("connect").textContent="INATHIBITISHA VOCHA…";
-      eamContinueLogin(code);
-    });
-  </script>
-  $(endif)
-  <script>
-    (function(){
-      var e=document.getElementById("errorBox");
-      var raw=(e.textContent||"").trim();
-      if(raw && raw!=="$(error)"){e.style.display="block";}
-
-    })();
-  </script>
+var eamLoginBusy=false;
+function eamShowError(message){
+ var box=document.getElementById("apiError");box.textContent=message;box.style.display="block";
+ var button=document.getElementById("connect");button.disabled=false;button.textContent="JARIBU TENA";
+ document.getElementById("buyAnotherVoucher").classList.toggle("hidden",message!=="Vocha hii imeisha muda.");
+ eamLoginBusy=false;
+}
+function eamDeviceToken(){
+ var key="eam_wifi_device_token",token="";try{token=localStorage.getItem(key)||""}catch(e){}
+ if(!/^[0-9a-f]{64}$/.test(token)){const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);token=Array.from(bytes).map(b=>b.toString(16).padStart(2,"0")).join("");try{localStorage.setItem(key,token);if(localStorage.getItem(key)!==token)throw new Error("storage_unavailable")}catch(e){throw new Error("Kifaa hakihifadhi taarifa za session. Ruhusu local storage kisha jaribu tena.")}}
+ return token;
+}
+async function eamActivateVoucher(code){
+ const newFormat=/^EAM[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$/.test(code);
+ const oldFormat=/^EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/.test(code);
+ if(!newFormat&&!oldFormat)return {legacy:true};
+ const config=window.EAM_WIFI_CONFIG||{};if(!config.routerId)throw new Error("Taarifa za router hazijawekwa kwenye captive portal.");
+ const response=await fetch((config.apiBase||"https://muhibu.eckson.workers.dev")+"/api/vouchers/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({router_id:config.routerId,code:code,device_token:eamDeviceToken(),mac_address:"$(mac)"})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||!data.ok){const errors={invalid_voucher:"Vocha haijatambuliwa. Hakikisha umeandika namba sahihi.",voucher_expired:"Vocha hii imeisha muda.",voucher_revoked:"Vocha hii imefutwa na msimamizi.",voucher_exhausted:"Muda wa matumizi ya vocha hii umeisha.",voucher_time_exhausted:"Muda wa matumizi ya vocha hii umeisha.",voucher_bound_to_another_device:"Vocha hii tayari imefungwa kwenye kifaa kingine.",voucher_already_in_use:"Vocha hii inatumika kwenye kifaa kingine.",router_not_authorized:"Router haijaidhinishwa kutumia vocha za mfumo."};throw new Error(errors[data.error]||"Imeshindikana kuthibitisha vocha. Jaribu tena au wasiliana na msimamizi.")}
+ try{localStorage.setItem("eam_wifi_session_id",data.session_id);if(localStorage.getItem("eam_wifi_session_id")!==data.session_id)throw new Error("storage_unavailable")}catch(e){throw new Error("Imeshindikana kuhifadhi session kwenye kifaa. Washa local storage kisha jaribu tena.")}
+ return data;
+}
+function eamContinueLogin(code){eamActivateVoucher(code).then(function(){if(window.eamChapMode){document.sendin.username.value=code;document.sendin.password.value=hexMD5("$(chap-id)"+code+"$(chap-challenge)");document.sendin.submit()}else{document.getElementById("password").value=code;document.forms.login.submit()}}).catch(function(error){eamShowError(error.message||"Imeshindikana kuunganisha.")})}
+function doLogin(){if(eamLoginBusy)return false;const code=document.getElementById("voucher").value.trim().toUpperCase();if(!code)return false;eamLoginBusy=true;document.getElementById("voucher").value=code;document.getElementById("connect").disabled=true;document.getElementById("connect").textContent="INATHIBITISHA VOCHA…";eamContinueLogin(code);return false}
+</script>
+$(if chap-id)
+<script>window.eamChapMode=true;</script>
+<form name="sendin" action="$(link-login-only)" method="post" style="display:none"><input type="hidden" name="username"><input type="hidden" name="password"><input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true"></form>
+<script src="/md5.js"></script>
+$(else)
+<script>
+window.eamChapMode=false;
+document.forms.login.addEventListener("submit",function(event){if(eamLoginBusy){event.preventDefault();return}event.preventDefault();const code=document.getElementById("voucher").value.trim().toUpperCase();if(!code)return;eamLoginBusy=true;document.getElementById("voucher").value=code;document.getElementById("connect").disabled=true;document.getElementById("connect").textContent="INATHIBITISHA VOCHA…";eamContinueLogin(code)});
+</script>
+$(endif)
+<script>
+(function(){const e=document.getElementById("errorBox");const raw=(e.textContent||"").trim();if(raw&&raw!=="$(error)")e.style.display="block"})();
+</script>
 </body>
 </html>
