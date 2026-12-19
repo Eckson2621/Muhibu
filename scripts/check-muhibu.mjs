@@ -51,6 +51,7 @@ assert.ok(worker.includes("const oldCodeFormat = /^EAM-"), "Worker must preserve
 assert.ok(portal.includes("EAM[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}"), "Captive portal must accept new EAM + 10 codes");
 assert.ok(portal.includes("EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}"), "Captive portal must preserve old voucher codes");
 assert.ok(portal.includes("paymentPhoneForm") && portal.includes("Cash mkononi"), "Portal must provide separate mobile-payment and cash flows");
+assert.ok(portal.includes("function packageDuration(p)") && portal.includes("p.validity_seconds"), "Calendar packages must display their validity duration");
 assert.ok(portal.includes("localStorage") && portal.includes("/api/portal/request"), "Portal must save and restore mobile-payment progress");
 for (const match of portal.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Captive portal inline JavaScript must parse"); }
 assert.ok(worker.includes("eam_expire_dormant_vouchers") && worker.includes("async scheduled"), "Worker must schedule dormant voucher expiry");
