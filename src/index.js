@@ -166,7 +166,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
  const syncFresh=latestClientSync.state==="fresh";
  const summary=$("clientStatusSummary"),list=$("clientStatusList"),q=($("clientStatusSearch").value||"").trim().toUpperCase();
  summary.innerHTML="";list.innerHTML="";
- const usernameOf=value=>String(value?.router_username||value?.username||"").trim().toUpperCase();
+ const usernameOf=value=>String(value?.router_username||value?.voucher_code||value?.username||"").trim().toUpperCase();
  // A voucher has exactly one current state. Active Hotspot snapshots take priority
  // over every older disconnected session recorded in client history.
  const activeByUsername=new Map();
@@ -1440,6 +1440,16 @@ export default {
       if (!ownedRouter) return fail("approved_router_not_found", 404);
       const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,voucher_code,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!response.ok) return fail("voucher_list_unavailable", 502);
+      const sessionUsageResponse = await supabaseRequest(env, "/rest/v1/voucher_sessions?select=voucher_id,used_seconds,status&router_id=eq." + encodeURIComponent(routerId) + "&limit=2000");
+      if (!sessionUsageResponse.ok) return fail("voucher_usage_unavailable", 502);
+      const sessionUsageByVoucher = new Map();
+      for (const session of await sessionUsageResponse.json()) {
+        const current = sessionUsageByVoucher.get(session.voucher_id) || { used_seconds: 0, active_session_uptime_seconds: 0 };
+        const used = Math.max(0, Number(session.used_seconds || 0));
+        current.used_seconds += used;
+        if (session.status === "active") current.active_session_uptime_seconds += used;
+        sessionUsageByVoucher.set(session.voucher_id, current);
+      }
       const legacyResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=500");
       if (!legacyResponse.ok) return fail("legacy_voucher_list_unavailable", 502);
       const activeResponse = await supabaseRequest(env, "/rest/v1/router_active_sessions?select=username,address,mac_address,login_by,uptime,session_time_left,server,bytes_in,bytes_out,last_seen_at&router_id=eq." + encodeURIComponent(routerId) + "&order=username.asc");
@@ -1472,7 +1482,16 @@ export default {
         const failedAt = command?.acknowledged_at || command?.created_at;
         const failedForMs = commandStatus === "failed" && failedAt ? Date.now() - new Date(failedAt).getTime() : 0;
         const syncStatus = commandStatus === "acknowledged" ? "synced" : (commandStatus === "failed" && failedForMs >= 120000 ? "failed_timeout" : (commandStatus || "not_queued"));
-        return { ...v, voucher_type: "new", router_sync_status: syncStatus, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name };
+        const usage = sessionUsageByVoucher.get(v.id) || { used_seconds: 0, active_session_uptime_seconds: 0 };
+        return {
+          ...v,
+          router_username: v.router_username || v.voucher_code,
+          used_seconds: Math.max(Number(v.used_seconds || 0), usage.used_seconds),
+          active_session_uptime_seconds: usage.active_session_uptime_seconds || Number(v.active_session_uptime_seconds || 0),
+          voucher_type: "new",
+          router_sync_status: syncStatus,
+          package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name
+        };
       });
       const legacy = (await legacyResponse.json()).map(v => ({ ...v, voucher_type: "legacy", router_username: v.username, router_sync_status: "synced", code_hint: v.username, last_router_sync_at: v.source_snapshot_at, package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name }));
       const storedActiveSessions = await activeResponse.json();
@@ -1493,7 +1512,7 @@ export default {
       };
       const activeByUsername = new Map(activeSessions.map(s => [String(s.username).toUpperCase(), s]));
       const markActive = v => {
-        const username = String(v.router_username || v.username || "").toUpperCase();
+        const username = String(v.router_username || v.voucher_code || v.username || "").toUpperCase();
         const session = activeByUsername.get(username);
         return session ? { ...v, is_currently_active: true, active_session: session } : { ...v, is_currently_active: false, active_session: null };
       };
