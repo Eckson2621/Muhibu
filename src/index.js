@@ -24,6 +24,13 @@ button{border:0;border-radius:11px;background:#16b8a8;color:#05252b;font-weight:
 .voucher-count{font-size:12px;padding:5px 8px;border-radius:20px;background:#18394c;color:#d7eaf3}
 .voucher-count.good{background:#17483f;color:#b8f5df}
 .voucher-count.warn{background:#55451f;color:#ffe6a6}
+.voucher-stat-button{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;background:#0a2233;border:1px solid #2b4d60;border-radius:13px;padding:13px;color:#edf6ff;min-width:0}
+.voucher-stat-button strong{font-size:25px;line-height:1.2;color:#62e0d1}
+.voucher-stat-button span{font-size:12px;color:#a9c1d1}
+.voucher-stat-button.active,.voucher-count-button.active{border-color:#16c5b3;background:#17483f;color:#b8f5df}
+.voucher-count-button{font-size:12px;padding:7px 10px;border-radius:20px;background:#18394c;color:#d7eaf3;border:1px solid #35566a}
+.voucher-count-button:disabled{opacity:.4;cursor:not-allowed}
+.voucher-filter-hint{grid-column:1/-1;margin:8px 0}
 .voucher-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
 .voucher-items[hidden]{display:none!important}
 .voucher-group button{padding:10px 13px}
@@ -111,51 +118,56 @@ async function showDashboard(user){$("auth").classList.add("hidden");$("dashboar
 async function loadVoucherPackages(){const p=$("voucherPackage");const selected=p.value;p.innerHTML='<option value="">Inapakia vifurushi…</option>';try{const d=await api("/api/packages");if(!Array.isArray(d.packages))throw new Error("Jibu la vifurushi si sahihi.");p.innerHTML='<option value="">Chagua kifurushi</option>';for(const item of d.packages){const o=document.createElement("option");o.value=item.id;o.textContent=item.name+" — TSh "+Number(item.price_tzs).toLocaleString("en-US");p.append(o)}if(selected&&[...p.options].some(o=>o.value===selected))p.value=selected;voucherPackageCatalog=d.packages;if(!d.packages.length)p.innerHTML='<option value="">Hakuna kifurushi kinachopatikana</option>';return true}catch(e){p.innerHTML='<option value="">Imeshindikana kupakia vifurushi — gusa hapa kujaribu tena</option>';console.error("EAM-WIFI packages:",e);return false}}async function loadVoucherControls(){await loadVoucherPackages();try{const r=await api("/api/routers");for(const id of ["voucherRouter","voucherFilter"]){const el=$(id);const old=el.value;el.innerHTML='<option value="">Chagua router</option>';for(const item of r.routers||[]){const o=document.createElement("option");o.value=item.id;o.textContent=item.router_name+" ("+item.integration_status+")";el.append(o)}if(old)el.value=old}if(r.routers?.length){$("voucherRouter").value=$("voucherRouter").value||r.routers[0].id;$("voucherFilter").value=$("voucherFilter").value||r.routers[0].id;await loadVouchers()}}catch(e){$("voucherList").textContent="Imeshindikana kupakia router/vocha: "+(e.message||"");console.error("EAM-WIFI router controls:",e)}}$("voucherPackage").addEventListener("focus",()=>{if($("voucherPackage").options.length<=1)loadVoucherPackages()});
 function voucherState(v){const s=String(v.status||"").toLowerCase(),sync=String(v.router_sync_status||"").toLowerCase();if(sync==="failed_timeout")return"unused";if(sync==="pending")return"pending";if(sync==="failed")return"failed";if(sync==="not_queued")return"not_queued";if(s==="revoked")return"revoked";if(s==="expired")return"expired";if(["active","exhausted","paused"].includes(s)||Number(v.used_seconds||0)>0)return"used";return"unused"}
 function voucherStatusLabel(s){return({unused:"Haijatumika",active:"Inatumika",exhausted:"Muda umeisha",expired:"Ime-expire",paused:"Imesitishwa",revoked:"Imefutwa",pending:"Inasubiri router",failed:"Imeshindwa kutumwa",not_queued:"Haijawekwa kwenye foleni"})[String(s||"").toLowerCase()]||String(s||"Haijulikani")}
+let activeVoucherFilter="";
+function voucherFilterMatches(v,state){
+ const actual=voucherState(v);
+ if(state==="pending")return actual==="pending"||actual==="not_queued";
+ return actual===state;
+}
+function makeVoucherCard(v){
+ const el=document.createElement("article");el.className="card";
+ const h=document.createElement("h3");h.textContent=(v.voucher_type==="legacy"?"Vocha ya zamani · ":"Vocha mpya · ")+(v.package_name||"Vocha");
+ const code=String(v.voucher_code||v.router_username||"").trim();
+ const credentials=document.createElement("div");credentials.className="voucher-credentials";
+ if(code){
+  const username=document.createElement("p");username.textContent="Username: "+code;credentials.append(username);
+  if(v.voucher_type!=="legacy"){const password=document.createElement("p");password.textContent="Password: "+code;credentials.append(password)}
+  const copy=document.createElement("button");copy.type="button";copy.className="secondary";copy.textContent="Nakili vocha";
+  copy.onclick=async()=>{const payload=v.voucher_type==="legacy"?"Username: "+code:"Username: "+code+"\\nPassword: "+code;try{await navigator.clipboard.writeText(payload);notice("voucherNotice","Vocha "+code+" imenakiliwa. Bado ipo kwenye orodha.");}catch(e){const temp=document.createElement("textarea");temp.value=payload;temp.style.position="fixed";temp.style.opacity="0";document.body.append(temp);temp.select();const ok=document.execCommand("copy");temp.remove();notice("voucherNotice",ok?"Vocha "+code+" imenakiliwa. Bado ipo kwenye orodha.":"Imeshindikana kunakili vocha.",!ok)}};
+  credentials.append(copy);
+ }else{const unavailable=document.createElement("p");unavailable.className="muted";unavailable.textContent="Namba kamili haikuhifadhiwa kwa vocha hii ya zamani.";credentials.append(unavailable)}
+ const p=document.createElement("p");p.className="muted";
+ if(v.voucher_type==="legacy"||v.time_mode==="uptime"){const included=Number(v.included_seconds||0),storedUsed=Math.min(included,Number(v.used_seconds||0));const routerLeft=v.is_currently_active?parseRouterDurationSeconds(v.active_session?.session_time_left):null;const remaining=routerLeft===null?Math.max(0,included-storedUsed):Math.min(included,routerLeft);const used=routerLeft===null?storedUsed:Math.max(0,included-remaining);p.textContent="Imetumika: "+formatDurationClock(used)+" · Imebaki: "+formatDurationClock(remaining)+(v.is_currently_active?" · Inaendelea kutumika":" · Muda umesimama ikiwa offline")+(v.last_router_sync_at?" · Takwimu zimesawazishwa":" · Inasubiri matumizi")}
+ else{p.textContent="Kifurushi cha muda wa kalenda"}
+ const st=document.createElement("span");st.className="status";st.textContent=v.is_currently_active?"INATUMIKA SASA":voucherStatusLabel(v.status);
+ const when=document.createElement("p");when.className="muted";when.textContent=new Date(v.created_at).toLocaleString();
+ el.append(h,credentials,p,st,when);return el;
+}
 function renderVoucherGroups(vouchers){
  const summary=$("voucherSummary"),list=$("voucherList");summary.innerHTML="";list.innerHTML="";
  const totals={total:vouchers.length,used:0,unused:0,pending:0,failed:0,expired:0,revoked:0},groups=new Map();
  for(const p of voucherPackageCatalog||[]){const amount=Number(p.price_tzs);if(!groups.has(amount))groups.set(amount,{amount,name:p.name||("Kifurushi TSh "+amount),vouchers:[]})}
  for(const v of vouchers){const amount=Number(v.amount_tzs)||0;if(!groups.has(amount))groups.set(amount,{amount,name:v.package_name||("Kifurushi TSh "+amount),vouchers:[]});groups.get(amount).vouchers.push(v);const state=voucherState(v);if(state==="used")totals.used++;else if(state==="unused")totals.unused++;else if(state==="pending"||state==="not_queued")totals.pending++;else if(state==="failed")totals.failed++;else if(state==="expired")totals.expired++;else if(state==="revoked")totals.revoked++}
- for(const [key,label] of [["total","Jumla ya vocha"],["used","Zimetumika"],["unused","Hazijatumika na ziko router"],["pending","Zinasubiri router"],["failed","Zimeshindwa kutumwa"],["expired","Zime-expire"],["revoked","Zimefutwa"]]){const box=document.createElement("div");box.className="voucher-stat";const value=document.createElement("strong");value.textContent=totals[key];const caption=document.createElement("span");caption.textContent=label;box.append(value,caption);summary.append(box)}
+ const totalBox=document.createElement("div");totalBox.className="voucher-stat";const totalValue=document.createElement("strong");totalValue.textContent=totals.total;const totalLabel=document.createElement("span");totalLabel.textContent="Jumla ya vocha";totalBox.append(totalValue,totalLabel);summary.append(totalBox);
+ const filters=[["used","Zimetumika"],["unused","Hazijatumika"],["pending","Zinasubiri router"],["failed","Zimeshindwa"],["expired","Zime-expire"],["revoked","Zimefutwa"]];
+ for(const [key,label] of filters){const button=document.createElement("button");button.type="button";button.className="voucher-stat-button"+(activeVoucherFilter===key?" active":"");button.innerHTML="<strong>"+totals[key]+"</strong><span>"+label+"</span>";button.setAttribute("aria-pressed",activeVoucherFilter===key?"true":"false");button.onclick=()=>{activeVoucherFilter=activeVoucherFilter===key?"":key;renderVoucherGroups(vouchers)};summary.append(button)}
+ if(!activeVoucherFilter){const hint=document.createElement("p");hint.className="muted voucher-filter-hint";hint.textContent="Chagua hali ya vocha hapo juu au kwenye kifurushi husika ili kuona orodha yake pekee.";list.append(hint)}
  const groupsWrap=document.createElement("div");groupsWrap.className="voucher-groups";
  for(const group of [...groups.values()].sort((a,b)=>a.amount-b.amount)){
   const counts={total:group.vouchers.length,used:0,unused:0,pending:0,failed:0,expired:0,revoked:0};
   for(const v of group.vouchers){const state=voucherState(v);if(state==="used")counts.used++;else if(state==="unused")counts.unused++;else if(state==="pending"||state==="not_queued")counts.pending++;else if(state==="failed")counts.failed++;else if(state==="expired")counts.expired++;else if(state==="revoked")counts.revoked++}
   const section=document.createElement("section");section.className="voucher-group";
   const head=document.createElement("div");head.className="voucher-group-head";
-  const titleWrap=document.createElement("div");const title=document.createElement("h3");title.textContent=group.name;const price=document.createElement("div");price.className="price";price.textContent="TSh "+group.amount.toLocaleString("en-US");titleWrap.append(title,price);
-  const toggle=document.createElement("button");toggle.type="button";toggle.className="secondary";toggle.textContent="Angalia vocha ("+counts.total+")";head.append(titleWrap,toggle);
+  const titleWrap=document.createElement("div");const title=document.createElement("h3");title.textContent=group.name;const price=document.createElement("div");price.className="price";price.textContent="TSh "+group.amount.toLocaleString("en-US");titleWrap.append(title,price);head.append(titleWrap);
   const badges=document.createElement("div");badges.className="voucher-group-counts";
-  for(const [key,label,cls] of [["total","Jumla",""],["used","Zimetumika","good"],["unused","Hazijatumika","warn"],["pending","Zinasubiri router",""],["failed","Zimeshindwa",""],["expired","Zime-expire",""],["revoked","Zimefutwa",""]]){const badge=document.createElement("span");badge.className="voucher-count "+cls;badge.textContent=label+": "+counts[key];badges.append(badge)}
-  const items=document.createElement("div");items.className="voucher-items";items.hidden=true;
-  if(!group.vouchers.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Hakuna vocha za bei hii bado.";items.append(empty)}
-  for(const v of group.vouchers){
-   const el=document.createElement("article");el.className="card";
-   const h=document.createElement("h3");h.textContent=(v.voucher_type==="legacy"?"Vocha ya zamani · ":"Vocha mpya · ")+(v.package_name||"Vocha");
-   const code=String(v.voucher_code||v.router_username||"").trim();
-   const credentials=document.createElement("div");credentials.className="voucher-credentials";
-   if(code){
-    const username=document.createElement("p");username.textContent="Username: "+code;
-    credentials.append(username);
-    if(v.voucher_type!=="legacy"){const password=document.createElement("p");password.textContent="Password: "+code;credentials.append(password)}
-    const copy=document.createElement("button");copy.type="button";copy.className="secondary";copy.textContent="Nakili vocha";
-    copy.onclick=async()=>{const payload=v.voucher_type==="legacy"?"Username: "+code:"Username: "+code+"\nPassword: "+code;try{await navigator.clipboard.writeText(payload);notice("voucherNotice","Vocha "+code+" imenakiliwa. Bado ipo kwenye orodha.");}catch(e){const temp=document.createElement("textarea");temp.value=payload;temp.style.position="fixed";temp.style.opacity="0";document.body.append(temp);temp.select();const ok=document.execCommand("copy");temp.remove();notice("voucherNotice",ok?"Vocha "+code+" imenakiliwa. Bado ipo kwenye orodha.":"Imeshindikana kunakili vocha.",!ok)}};
-    credentials.append(copy);
-   }else{
-    const unavailable=document.createElement("p");unavailable.className="muted";unavailable.textContent="Namba kamili haikuhifadhiwa kwa vocha hii ya zamani.";credentials.append(unavailable);
-   }
-   const p=document.createElement("p");p.className="muted";
-    if(v.voucher_type==="legacy"||v.time_mode==="uptime"){const included=Number(v.included_seconds||0),storedUsed=Math.min(included,Number(v.used_seconds||0));const routerLeft=v.is_currently_active?parseRouterDurationSeconds(v.active_session?.session_time_left):null;const remaining=routerLeft===null?Math.max(0,included-storedUsed):Math.min(included,routerLeft);const used=routerLeft===null?storedUsed:Math.max(0,included-remaining);p.textContent="Imetumika: "+formatDurationClock(used)+" · Imebaki: "+formatDurationClock(remaining)+(v.is_currently_active?" · Inaendelea kutumika":" · Muda umesimama ikiwa offline")+(v.last_router_sync_at?" · Takwimu zimesawazishwa":" · Inasubiri matumizi")}
-   else if(v.time_mode==="uptime"){const used=Number(v.used_seconds||0);const remaining=Math.max(0,Number(v.included_seconds||0)-used);p.textContent="Imetumika: "+Math.floor(used/60)+" dk · Imebaki: "+Math.floor(remaining/60)+" dk"+(v.is_currently_active?" · Inaendelea kutumika":"")+(v.last_router_sync_at?" · Takwimu zimesawazishwa":" · Inasubiri matumizi")}
-   else{p.textContent="Kifurushi cha muda wa kalenda"}
-   const st=document.createElement("span");st.className="status";st.textContent=v.is_currently_active?"INATUMIKA SASA":voucherStatusLabel(v.status);
-   const when=document.createElement("p");when.className="muted";when.textContent=new Date(v.created_at).toLocaleString();
-   el.append(h,credentials,p,st,when);items.append(el);
-  }
-  toggle.onclick=()=>{items.hidden=!items.hidden;toggle.textContent=(items.hidden?"Angalia vocha (":"Ficha vocha (")+counts.total+")"};
-  section.append(head,badges,items);groupsWrap.append(section)
+  for(const [key,label] of filters){const button=document.createElement("button");button.type="button";button.className="voucher-count-button"+(activeVoucherFilter===key?" active":"");button.textContent=label+": "+counts[key];button.disabled=counts[key]===0;button.setAttribute("aria-pressed",activeVoucherFilter===key?"true":"false");button.onclick=()=>{activeVoucherFilter=activeVoucherFilter===key?"":key;renderVoucherGroups(vouchers)};badges.append(button)}
+  const items=document.createElement("div");items.className="voucher-items";
+  const visible=activeVoucherFilter?group.vouchers.filter(v=>voucherFilterMatches(v,activeVoucherFilter)):[];
+  if(activeVoucherFilter&&visible.length){for(const v of visible)items.append(makeVoucherCard(v))}
+  else if(activeVoucherFilter){const empty=document.createElement("p");empty.className="muted";empty.textContent="Hakuna vocha za hali hii kwenye kifurushi hiki.";items.append(empty)}
+  section.append(head,badges);if(activeVoucherFilter)section.append(items);groupsWrap.append(section);
  }
- list.append(groupsWrap)
+ list.append(groupsWrap);
 }
 let latestClientVouchers=[],latestClientSessions=[],latestClientHistory=[],latestClientSync={state:"stale"};
 function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSync={state:"stale"}){
