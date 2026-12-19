@@ -47,3 +47,9 @@ The EAM-WIFI dashboard now validates the longer command-sync script and shows **
 - The portal restores a saved mobile-payment request when the same browser storage remains available. Clearing browser site data removes the local recovery token.
 - Expired vouchers display **Vocha hii imeisha muda.** and offer a route back to package selection.
 - Cloudflare Worker deploy does not upload this HTML to MikroTik. Back up the Hotspot directory and upload the updated portal files manually before customer rollout.
+
+
+## RouterOS disconnect detection
+- The paired heartbeat sends an active-session snapshot every minute even when the active-user list is empty. This empty snapshot is required to stamp a voucher's disconnect time after a customer leaves without pressing Logout.
+- The separate active-sync script also posts the full active list every 30 seconds. The database pauses matching voucher sessions only from an authenticated, fresh RouterOS snapshot; a returning same-device session resumes after RouterOS confirms the user is active again.
+- After changing the generated heartbeat, refresh the pairing script on MikroTik so the router sends empty snapshots too.
