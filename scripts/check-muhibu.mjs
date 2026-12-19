@@ -11,6 +11,7 @@ const dormantMigration = readFileSync("migrations/20261219_add_portal_requests_a
 const wrangler = readFileSync("wrangler.toml", "utf8");
 const sessionMigration = readFileSync("migrations/20261219_sync_router_sessions_to_voucher_sessions.sql", "utf8");
 const reconnectExpiryMigration = readFileSync("migrations/20261219_reset_dormant_timer_on_reconnect.sql", "utf8");
+const closeDormantMigration = readFileSync("migrations/20261219_close_dormant_voucher_sessions.sql", "utf8");
 const statusPage = readFileSync("hotspot/status.html", "utf8");
 
 for (const route of [
@@ -65,6 +66,7 @@ assert.ok(sessionMigration.includes("status = 'paused'") && sessionMigration.inc
 assert.ok(sessionMigration.includes("session_paused") && sessionMigration.includes("router_active_sessions"), "Same-device reconnect must wait for an authoritative active router snapshot");
 assert.ok(reconnectExpiryMigration.includes("status = 'paused'") && reconnectExpiryMigration.includes("disconnected_at = null"), "RouterOS reconnect must reset the dormant clock");
 assert.ok(reconnectExpiryMigration.includes("router_active_sessions") && reconnectExpiryMigration.includes("interval '2 minutes'"), "Dormant expiry must not expire a currently online router voucher");
+assert.ok(closeDormantMigration.includes("set status = 'closed'") && closeDormantMigration.includes("from expired e"), "Dormant-expired voucher sessions must be closed");
 assert.ok(statusPage.includes('d.error==="session_paused"') && statusPage.includes('d.error==="session_timed_out"'), "Status page must retry transient router-confirmed session pauses");
 for (const match of statusPage.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Status page inline JavaScript must parse"); }
 assert.ok(dormantMigration.includes("'voucher_disable'"), "Dormant expiry must queue MikroTik voucher disable commands");
