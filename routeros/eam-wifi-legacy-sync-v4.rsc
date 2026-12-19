@@ -26,7 +26,7 @@
 :local skippedPackage 0
 :foreach userId in=[/ip hotspot user find] do={
   :local username [/ip hotspot user get $userId name]
-  :if (([:pick $username 0 3]="EAM") && ([:pick $username 0 4]!="EAM-") && ($username!="default-trial")) do={
+  :if (([:pick $username 0 3]="EAM") && ([:pick $username 0 4]!="EAM-") && ([:len $username]!=13) && ($username!="default-trial")) do={
     :local password [/ip hotspot user get $userId password]
     :local quota [:tostr [/ip hotspot user get $userId limit-uptime]]
     :local used [:tostr [/ip hotspot user get $userId uptime]]
