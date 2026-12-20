@@ -725,7 +725,7 @@ export default {
       const router = Array.isArray(row.routers) ? row.routers[0] : row.routers;
       const business = Array.isArray(router?.businesses) ? router.businesses[0] : router?.businesses;
       if (!isAdmin && business?.owner_user_id !== user.id) return fail("portal_request_forbidden", 403);
-      const updated = await supabaseRequest(env, "/rest/v1/captive_portal_requests?id=eq." + encodeURIComponent(requestId) + "&status=eq.pending", {
+      const updated = await supabaseRequest(env, "/rest/v1/captive_portal_requests?id=eq." + encodeURIComponent(requestId) + "&status=in.(pending,failed)", {
         method: "PATCH", headers: { prefer: "return=representation" },
         body: JSON.stringify({ status: "fulfilled", updated_at: new Date().toISOString() })
       });
@@ -811,7 +811,7 @@ export default {
       }
       let commands = [];
       if (body.heartbeat_only !== true) {
-        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload&router_id=eq." + encodeURIComponent(routerId) + "&status=eq.pending&order=created_at.asc&limit=20");
+        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)&order=created_at.asc&limit=20");
         if (!queued.ok) return fail("router_command_queue_unavailable", 502);
         commands = await queued.json();
       }
