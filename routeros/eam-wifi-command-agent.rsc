@@ -170,7 +170,7 @@
     :if (!$commandOk) do={ :set okJson "false" }
     :local safeError "null"
     :if (!$commandOk) do={
-      :set safeError "\"command_execution_failed\""
+      :set safeError [:serialize value=$commandError to=json]
     }
     :local ackBody ("{\"router_id\":\"".$routerId."\",\"token\":\"".$token."\",\"command_id\":\"".$commandId."\",\"ok\":".$okJson.",\"error\":".$safeError."}")
     :local ackError ""
