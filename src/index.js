@@ -725,7 +725,7 @@ export default {
       const router = Array.isArray(row.routers) ? row.routers[0] : row.routers;
       const business = Array.isArray(router?.businesses) ? router.businesses[0] : router?.businesses;
       if (!isAdmin && business?.owner_user_id !== user.id) return fail("portal_request_forbidden", 403);
-      const updated = await supabaseRequest(env, "/rest/v1/captive_portal_requests?id=eq." + encodeURIComponent(requestId) + "&status=in.(pending,failed)", {
+      const updated = await supabaseRequest(env, "/rest/v1/captive_portal_requests?id=eq." + encodeURIComponent(requestId) + "&status=eq.pending", {
         method: "PATCH", headers: { prefer: "return=representation" },
         body: JSON.stringify({ status: "fulfilled", updated_at: new Date().toISOString() })
       });
