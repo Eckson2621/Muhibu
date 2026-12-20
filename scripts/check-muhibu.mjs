@@ -62,6 +62,8 @@ assert.ok(portal.includes("function packageDuration(p)") && portal.includes("p.v
 assert.ok(portal.includes("localStorage") && portal.includes("/api/portal/request"), "Portal must save and restore mobile-payment progress");
 for (const match of portal.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Captive portal inline JavaScript must parse"); }
 assert.ok(worker.includes("eam_expire_dormant_vouchers") && worker.includes("async scheduled"), "Worker must schedule dormant voucher expiry");
+assert.ok(worker.includes('if(s==="expired"||s==="exhausted")return"expired"'), "Exhausted vouchers must be counted in the expired voucher group");
+assert.ok(worker.includes('.filter(v=>!["expired","exhausted","revoked"].includes(String(v.status||"").toLowerCase()))') && worker.includes('!["expired","exhausted","revoked"].includes(String(v.status||"").toLowerCase())') && worker.includes('makeSection("Vocha Zime-expire",expired,false,"EXPIRED")'), "Terminal vouchers must not appear in online/offline lists and must have an expired section");
 const heartbeatGenerator = worker.slice(worker.indexOf("const heartbeatLines"), worker.indexOf("const agentLines"));
 assert.ok(heartbeatGenerator.includes("activePayload") && !heartbeatGenerator.includes(":if ([:len $activeRecords] > 0) do={"), "Generated RouterOS script must send empty active snapshots so disconnects are recorded");
 assert.ok(dormantMigration.includes("interval '72 hours'") && dormantMigration.includes("active_sync_at >= v_now - interval '2 minutes'"), "Dormant expiry must use 72 hours and fresh router snapshots");
