@@ -227,7 +227,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
  const makeSection=(title,items,isOnline,badgeLabel=isOnline?"ONLINE":"OFFLINE")=>{
   const section=document.createElement("section");section.className="voucher-group";
   const h=document.createElement("h3");h.textContent=title+" ("+items.length+")";section.append(h);
-  if(!items.length){const p=document.createElement("p");p.className="muted";p.textContent=isOnline?"Hakuna mteja aliye online kwa sasa.":"Hakuna vocha iliyo offline yenye matumizi yaliyorekodiwa.";section.append(p);list.append(section);return}
+  if(!items.length){const p=document.createElement("p");p.className="muted";p.textContent=isOnline?"Hakuna mteja aliye online kwa sasa.":badgeLabel==="EXPIRED"?"Hakuna vocha iliyo-expire kwa sasa.":"Hakuna vocha iliyo offline yenye matumizi yaliyorekodiwa.";section.append(p);list.append(section);return}
   const wrap=document.createElement("div");wrap.className="voucher-items";wrap.style.display="grid";
   for(const v of items){
    const username=String(v.router_username||"EAM-••••"+(v.code_hint||"----"));
