@@ -938,6 +938,8 @@ export default {
         "        :local username ($commandPayload->\"username\")",
         "        :local password ($commandPayload->\"password\")",
         "        :local seconds ($commandPayload->\"included_seconds\")",
+        "        :local timeMode ($commandPayload->\"time_mode\")",
+        "        :local validitySeconds ($commandPayload->\"validity_seconds\")",
         "        :local voucherComment (\"EAM-WIFI:\" . $voucherId)",
         "        :local existingByVoucher [/ip hotspot user find where comment=$voucherComment]",
         "        :if ([:len $existingByVoucher] = 0) do={ :set existingByVoucher [/ip hotspot user find where comment=$voucherId] }",
@@ -948,10 +950,14 @@ export default {
         "          :if ([:len $existingByName] > 0) do={",
         "            :error \"Hotspot username exists without matching MUHIBU voucher ID; refusing overwrite\"",
         "          } else={",
-        "            :if ([:typeof $seconds]=\"num\" && $seconds > 0) do={",
-        "              :local limitText ($seconds . \"s\")",
-        "              /ip hotspot user add name=$username password=$password profile=default disabled=no limit-uptime=$limitText comment=$voucherComment",
-        "            } else={ :error \"Invalid voucher duration\" }",
+        "            :local limitText \"0s\"",
+        "            :if ($timeMode=\"uptime\") do={",
+        "              :if ([:typeof $seconds]!=\"num\" || $seconds <= 0) do={ :error \"Invalid uptime voucher duration\" }",
+        "              :set limitText ($seconds . \"s\")",
+        "            } else={",
+        "              :if ($timeMode!=\"calendar\" || [:typeof $validitySeconds]!=\"num\" || $validitySeconds <= 0) do={ :error \"Invalid calendar voucher validity\" }",
+        "            }",
+        "            /ip hotspot user add name=$username password=$password profile=default disabled=no limit-uptime=$limitText comment=$voucherComment"
         "          }",
         "        }",
         "      } else={",
@@ -1450,7 +1456,8 @@ export default {
           username: generated[index].code,
           password: generated[index].code,
           time_mode: pkg.time_mode,
-          included_seconds: pkg.included_seconds || null
+          included_seconds: pkg.included_seconds || null,
+          validity_seconds: pkg.validity_seconds || null
         }
       }));
       const queued = await supabaseRequest(env, "/rest/v1/router_commands", {
