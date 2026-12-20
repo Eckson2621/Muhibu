@@ -1327,7 +1327,7 @@ export default {
       const stored = typeof router?.router_token_hash === "string" ? (router.router_token_hash.startsWith("\\x") ? router.router_token_hash.slice(2) : router.router_token_hash).toLowerCase() : "";
       if (!router || !safeEqual(stored, await sha256Hex(token))) return fail("invalid_router_credentials", 401);
       if (typeof body.ok !== "boolean") return fail("invalid_command_ack_result", 400);
-      const result = await supabaseRequest(env, "/rest/v1/router_commands?id=eq." + encodeURIComponent(commandId) + "&router_id=eq." + encodeURIComponent(routerId) + "&status=eq.pending", {
+      const result = await supabaseRequest(env, "/rest/v1/router_commands?id=eq." + encodeURIComponent(commandId) + "&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)", {
         method: "PATCH", headers: { prefer: "return=representation" },
         body: JSON.stringify({ status: body.ok ? "acknowledged" : "failed", acknowledged_at: new Date().toISOString(), last_error: body.ok ? null : (typeof body.error === "string" ? body.error.slice(0,300) : "router_command_failed") })
       });
