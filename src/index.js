@@ -957,7 +957,7 @@ export default {
         "            } else={",
         "              :if ($timeMode!=\"calendar\" || [:typeof $validitySeconds]!=\"num\" || $validitySeconds <= 0) do={ :error \"Invalid calendar voucher validity\" }",
         "            }",
-        "            /ip hotspot user add name=$username password=$password profile=default disabled=no limit-uptime=$limitText comment=$voucherComment"
+        "            /ip hotspot user add name=$username password=$password profile=default disabled=no limit-uptime=$limitText comment=$voucherComment",
         "          }",
         "        }",
         "      } else={",
