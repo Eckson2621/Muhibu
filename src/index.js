@@ -194,7 +194,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
  const online=[...activeByUsername.entries()].map(([key,session])=>{
   const voucher=voucherByUsername.get(key)||latestClientVouchers.find(v=>usernameOf(v)===key)||{};
   return {...voucher,router_username:session.username,is_currently_active:true,active_session:session};
- });
+ }).filter(v=>!["expired","exhausted","revoked"].includes(String(v.status||"").toLowerCase()));
  // Build one OFFLINE entry per username from both synced voucher records and
  // disconnected MikroTik history. History is authoritative proof of past use;
  // it must not disappear merely because a voucher row lacks a sync timestamp.
@@ -215,7 +215,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   })
   .filter(v=>!["expired","exhausted","revoked"].includes(String(v.status||"").toLowerCase())&&(Number(v.used_seconds||0)>0||Boolean(v.last_history_session))):[];
  const expired=syncFresh?[...voucherByUsername.entries()]
-  .filter(([key,v])=>!activeByUsername.has(key)&&["expired","exhausted"].includes(String(v.status||"").toLowerCase()))
+  .filter(([key,v])=>["expired","exhausted"].includes(String(v.status||"").toLowerCase()))
   .map(([key,v])=>({...v,router_username:v.router_username||v.username||key,used_seconds:Number(v.used_seconds||0),is_currently_active:false,last_history_session:historyByUsername.get(key)||null})):[];
  // Online and offline totals are shown in their section headings below; keep only the overall usage total here to avoid repeating each function title.
  const summaryItems=syncFresh
