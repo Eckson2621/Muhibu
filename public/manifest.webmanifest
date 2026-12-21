@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "MUHIBU – EAM-WIFI",
+  "short_name": "MUHIBU",
+  "description": "Usimamizi wa biashara ya Wi-Fi, MikroTik na vocha.",
+  "lang": "sw",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071b2b",
+  "theme_color": "#071b2b",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
