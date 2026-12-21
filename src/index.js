@@ -94,6 +94,17 @@ header.row{display:flex;justify-content:space-between;align-items:center;gap:12p
 <div id="clientStatusSummary" class="voucher-summary" aria-live="polite"></div>
 <div id="clientStatusList"><p class="muted">Chagua router kwenye Orodha ya vocha ili kuona wateja.</p></div>
 </div>
+<div class="panel" id="analyticsPanel" data-dashboard-section="Takwimu na Graph">
+<header class="row"><h2 class="section">Takwimu za biashara</h2><span class="status">MUHIBU ANALYTICS</span></header>
+<p class="muted">Mwelekeo wa mapato ya vocha na idadi ya mauzo kwa muda. Grafu hutumia rekodi halisi za vocha zilizopo kwenye router uliyochagua.</p>
+<div class="grid">
+<div class="field"><label for="analyticsPeriod">Kipindi</label><select id="analyticsPeriod"><option value="7">Siku 7</option><option value="30" selected>Siku 30</option><option value="90">Siku 90</option><option value="365">Mwaka 1</option></select></div>
+<div class="field"><label for="analyticsMetric">Aina ya grafu</label><select id="analyticsMetric"><option value="revenue">Mapato (TSh)</option><option value="vouchers">Idadi ya vocha</option></select></div>
+</div>
+<div class="voucher-summary" id="analyticsSummary"></div>
+<div class="card" style="padding:10px;overflow:hidden"><div id="analyticsChart" role="img" aria-label="Grafu ya mwenendo wa mauzo"><p class="muted">Chagua router ili kupakia takwimu.</p></div></div>
+<p class="muted" id="analyticsCaption">Takwimu zitasasishwa pamoja na taarifa za vocha.</p>
+</div>
 <div class="panel" id="businessesPanel" data-dashboard-section="Biashara zangu"><h2 class="section">Biashara zangu</h2><div id="businesses" class="grid"><p class="muted">Inapakia taarifa…</p></div></div>
 <div id="portalRequestsPanel" class="panel" data-dashboard-section="Maombi ya vocha"><header class="row"><h2 class="section">Maombi ya vocha za malipo ya simu</h2><button id="portalRequestsRefresh" class="secondary" type="button">Sasisha</button></header><p class="muted">Maombi mapya yanaonyesha kifurushi na namba ya mteja. Hakiki muamala mwenyewe kabla ya kumtumia vocha.</p><div id="portalRequestsList" class="grid"><p class="muted">Inapakia maombi…</p></div></div>
 <div id="adminPanel" class="panel hidden" data-dashboard-section="Super Admin"><h2 class="section">Usimamizi wa Super Admin</h2><p class="muted">Pitia maombi ya biashara na uidhinishe au ukatae.</p><div id="adminBusinesses" class="grid"><p class="muted">Inapakia maombi…</p></div><h2 class="section" style="margin-top:22px">Routers zote</h2><div id="adminRouters" class="grid"><p class="muted">Inapakia routers…</p></div></div>
@@ -307,6 +318,50 @@ function formatDuration(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||
 function formatBytes(value){const bytes=Math.max(0,Number(value)||0);if(bytes<1024)return bytes+" B";const units=["KB","MB","GB","TB"];let n=bytes/1024,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toFixed(n>=100?0:n>=10?1:2)+" "+units[i];}
 let voucherLoadInProgress=false,voucherLoadQueued=false,lastSuccessfulVoucherRouterId="",historyPageOffset=0,historyHasMore=false,historyPageRows=[];
 const waitForVoucherRetry=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function renderAnalyticsGraph(vouchers){
+ const chart=$("analyticsChart"),summary=$("analyticsSummary");
+ if(!chart||!summary)return;
+ const days=Number($("analyticsPeriod")?.value||30),metric=$("analyticsMetric")?.value||"revenue";
+ const now=new Date(),start=new Date(now);start.setHours(0,0,0,0);start.setDate(start.getDate()-days+1);
+ const buckets=[];
+ const keyOf=date=>date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
+ const byDay=new Map();
+ for(let i=0;i<days;i++){const d=new Date(start);d.setDate(start.getDate()+i);const key=keyOf(d);buckets.push({date:d,key,value:0,count:0});byDay.set(key,buckets[buckets.length-1])}
+ for(const v of Array.isArray(vouchers)?vouchers:[]){
+  const stamp=v.sold_at||v.created_at;if(!stamp)continue;
+  const d=new Date(stamp);if(Number.isNaN(d.getTime()))continue;
+  const bucket=byDay.get(keyOf(d));if(!bucket)continue;
+  if(String(v.status||"").toLowerCase()==="revoked")continue;
+  bucket.value+=Math.max(0,Number(v.amount_tzs)||0);bucket.count++;
+ }
+ const values=buckets.map(b=>metric==="vouchers"?b.count:b.value);
+ const totalRevenue=buckets.reduce((s,b)=>s+b.value,0),totalVouchers=buckets.reduce((s,b)=>s+b.count,0);
+ const average=days?totalRevenue/days:0;
+ summary.innerHTML="";
+ for(const [value,label] of [[ "TSh "+Math.round(totalRevenue).toLocaleString("en-US"),"Mapato ya kipindi"],[totalVouchers.toLocaleString("en-US"),"Vocha zilizouzwa"],["TSh "+Math.round(average).toLocaleString("en-US"),"Wastani wa mapato kwa siku"]]){
+  const box=document.createElement("div");box.className="voucher-stat";const strong=document.createElement("strong");strong.textContent=value;const span=document.createElement("span");span.textContent=label;box.append(strong,span);summary.append(box);
+ }
+ const width=720,height=270,left=64,right=20,top=20,bottom=42,plotW=width-left-right,plotH=height-top-bottom;
+ const max=Math.max(1,...values),scaleMax=max*1.15;
+ const y=value=>top+plotH-(value/scaleMax)*plotH;
+ const x=i=>left+(days<=1?0:i/(days-1))*plotW;
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+ svg.setAttribute("viewBox","0 0 "+width+" "+height);svg.setAttribute("width","100%");svg.setAttribute("role","img");svg.setAttribute("aria-label",metric==="revenue"?"Mwenendo wa mapato kwa siku":"Mwenendo wa idadi ya vocha kwa siku");
+ const add=(tag,attrs,parent=svg)=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));parent.append(node);return node};
+ for(let i=0;i<=4;i++){const val=scaleMax*i/4,yy=y(val);add("line",{x1:left,y1:yy,x2:width-right,y2:yy,stroke:"#35566a","stroke-width":1,"stroke-dasharray":"4 5"});const label=metric==="revenue"?Math.round(val).toLocaleString("en-US"):Math.round(val).toString();const tx=add("text",{x:left-9,y:yy+4,"text-anchor":"end",fill:"#a9c1d1","font-size":11});tx.textContent=label}
+ const points=buckets.map((b,i)=>[x(i),y(values[i])]);
+ const line=points.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+ const area=line+" L "+x(days-1)+" "+(top+plotH)+" L "+left+" "+(top+plotH)+" Z";
+ add("path",{d:area,fill:"#16b8a8",opacity:.13});
+ add("path",{d:line,fill:"none",stroke:"#62e0d1","stroke-width":3,"stroke-linecap":"round","stroke-linejoin":"round"});
+ for(let i=0;i<points.length;i++){if(days>30&&i%Math.ceil(days/30)!==0&&i!==points.length-1)continue;const circle=add("circle",{cx:points[i][0],cy:points[i][1],r:days<=30?3.2:2.2,fill:"#62e0d1",stroke:"#071b2b","stroke-width":1});circle.append(document.createElementNS(ns,"title"));circle.lastChild.textContent=buckets[i].date.toLocaleDateString()+" · "+(metric==="revenue"?"TSh "+buckets[i].value.toLocaleString("en-US"):buckets[i].count+" vocha")}
+ for(let i=0;i<=4;i++){const idx=Math.round((days-1)*i/4),tx=add("text",{x:x(idx),y:height-13,"text-anchor":"middle",fill:"#a9c1d1","font-size":11});tx.textContent=buckets[idx].date.toLocaleDateString("en-US",{day:"numeric",month:"short"})}
+ chart.innerHTML="";chart.append(svg);
+ const peak=Math.max(0,...values),caption=metric==="revenue"?"Mapato ya juu kwa siku: TSh "+peak.toLocaleString("en-US"):"Mauzo ya juu kwa siku: "+peak+" vocha";
+ $("analyticsCaption").textContent=caption+" · Kipindi: siku "+days+".";
+}
+$("analyticsPeriod")?.addEventListener("change",()=>renderAnalyticsGraph(latestClientVouchers));
+$("analyticsMetric")?.addEventListener("change",()=>renderAnalyticsGraph(latestClientVouchers));
 async function loadVouchers(appendHistory=false){
  if(!appendHistory){historyPageOffset=0;historyPageRows=[]}
  const routerId=$("voucherFilter").value;
@@ -337,6 +392,7 @@ async function loadVouchers(appendHistory=false){
   if(!loaded)throw(lastError||new Error("Imeshindikana kupata taarifa za router."));
   if($("voucherFilter").value!==routerId){voucherLoadQueued=true;return}
   renderVoucherGroups(d.vouchers||[]);
+  renderAnalyticsGraph(d.vouchers||[]);
   if(historyPageOffset===0)historyPageRows=d.client_history||[];else historyPageRows=historyPageRows.concat(d.client_history||[]);
   historyHasMore=Boolean(d.history_has_more);
   $("historyNextButton").hidden=!historyHasMore;
