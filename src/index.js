@@ -328,10 +328,13 @@ function renderAnalyticsGraph(vouchers){
  const byDay=new Map();
  for(let i=0;i<days;i++){const d=new Date(start);d.setDate(start.getDate()+i);const key=keyOf(d);buckets.push({date:d,key,value:0,count:0});byDay.set(key,buckets[buckets.length-1])}
  for(const v of Array.isArray(vouchers)?vouchers:[]){
-  const stamp=v.sold_at||v.created_at;if(!stamp)continue;
+  const status=String(v.status||"").toLowerCase();
+  const usedSeconds=Math.max(0,Number(v.used_seconds)||0)+Math.max(0,Number(v.active_session_uptime_seconds)||0);
+  const isUsed=Boolean(v.activated_at)||usedSeconds>0||["active","exhausted","expired"].includes(status);
+  if(!isUsed||["unused","revoked","deleted"].includes(status))continue;
+  const stamp=v.activated_at||v.source_snapshot_at||v.created_at;if(!stamp)continue;
   const d=new Date(stamp);if(Number.isNaN(d.getTime()))continue;
   const bucket=byDay.get(keyOf(d));if(!bucket)continue;
-  if(String(v.status||"").toLowerCase()==="revoked")continue;
   bucket.value+=Math.max(0,Number(v.amount_tzs)||0);bucket.count++;
  }
  const values=buckets.map(b=>metric==="vouchers"?b.count:b.value);
@@ -346,7 +349,7 @@ function renderAnalyticsGraph(vouchers){
  const y=value=>top+plotH-(value/scaleMax)*plotH;
  const x=i=>left+(days<=1?0:i/(days-1))*plotW;
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
- svg.setAttribute("viewBox","0 0 "+width+" "+height);svg.setAttribute("width","100%");svg.setAttribute("role","img");svg.setAttribute("aria-label",metric==="revenue"?"Mwenendo wa mapato kwa siku":"Mwenendo wa idadi ya vocha kwa siku");
+ svg.setAttribute("viewBox","0 0 "+width+" "+height);svg.setAttribute("width","100%");svg.setAttribute("role","img");svg.setAttribute("aria-label",metric==="revenue"?"Thamani ya vocha zilizotumika kwa siku":"Idadi ya vocha zilizotumika kwa siku");
  const add=(tag,attrs,parent=svg)=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));parent.append(node);return node};
  for(let i=0;i<=4;i++){const val=scaleMax*i/4,yy=y(val);add("line",{x1:left,y1:yy,x2:width-right,y2:yy,stroke:"#35566a","stroke-width":1,"stroke-dasharray":"4 5"});const label=metric==="revenue"?Math.round(val).toLocaleString("en-US"):Math.round(val).toString();const tx=add("text",{x:left-9,y:yy+4,"text-anchor":"end",fill:"#a9c1d1","font-size":11});tx.textContent=label}
  const points=buckets.map((b,i)=>[x(i),y(values[i])]);
@@ -357,7 +360,7 @@ function renderAnalyticsGraph(vouchers){
  for(let i=0;i<points.length;i++){if(days>30&&i%Math.ceil(days/30)!==0&&i!==points.length-1)continue;const circle=add("circle",{cx:points[i][0],cy:points[i][1],r:days<=30?3.2:2.2,fill:"#62e0d1",stroke:"#071b2b","stroke-width":1});circle.append(document.createElementNS(ns,"title"));circle.lastChild.textContent=buckets[i].date.toLocaleDateString()+" · "+(metric==="revenue"?"TSh "+buckets[i].value.toLocaleString("en-US"):buckets[i].count+" vocha")}
  for(let i=0;i<=4;i++){const idx=Math.round((days-1)*i/4),tx=add("text",{x:x(idx),y:height-13,"text-anchor":"middle",fill:"#a9c1d1","font-size":11});tx.textContent=buckets[idx].date.toLocaleDateString("en-US",{day:"numeric",month:"short"})}
  chart.innerHTML="";chart.append(svg);
- const peak=Math.max(0,...values),caption=metric==="revenue"?"Mapato ya juu kwa siku: TSh "+peak.toLocaleString("en-US"):"Mauzo ya juu kwa siku: "+peak+" vocha";
+ const peak=Math.max(0,...values),caption=metric==="revenue"?"Thamani ya juu ya vocha zilizotumika kwa siku: TSh "+peak.toLocaleString("en-US"):"Vocha zilizotumika zaidi kwa siku: "+peak;
  $("analyticsCaption").textContent=caption+" · Kipindi: siku "+days+".";
 }
 $("analyticsPeriod")?.addEventListener("change",()=>renderAnalyticsGraph(latestClientVouchers));
@@ -1535,7 +1538,7 @@ export default {
       const ownedRouters = await ownership.json();
       const ownedRouter = ownedRouters[0];
       if (!ownedRouter) return fail("approved_router_not_found", 404);
-      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,voucher_code,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=50000");
+      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,voucher_code,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,activated_at,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=50000");
       if (!response.ok) return fail("voucher_list_unavailable", 502);
       const sessionUsageResponse = await supabaseRequest(env, "/rest/v1/voucher_sessions?select=voucher_id,used_seconds,status&router_id=eq." + encodeURIComponent(routerId) + "&limit=2000");
       if (!sessionUsageResponse.ok) return fail("voucher_usage_unavailable", 502);
