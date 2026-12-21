@@ -1535,7 +1535,7 @@ export default {
       const ownedRouters = await ownership.json();
       const ownedRouter = ownedRouters[0];
       if (!ownedRouter) return fail("approved_router_not_found", 404);
-      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,voucher_code,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=1000");
+      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,voucher_code,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=50000");
       if (!response.ok) return fail("voucher_list_unavailable", 502);
       const sessionUsageResponse = await supabaseRequest(env, "/rest/v1/voucher_sessions?select=voucher_id,used_seconds,status&router_id=eq." + encodeURIComponent(routerId) + "&limit=2000");
       if (!sessionUsageResponse.ok) return fail("voucher_usage_unavailable", 502);
@@ -1547,7 +1547,7 @@ export default {
         if (session.status === "active") current.active_session_uptime_seconds += used;
         sessionUsageByVoucher.set(session.voucher_id, current);
       }
-      const legacyResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=1000");
+      const legacyResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=50000");
       if (!legacyResponse.ok) return fail("legacy_voucher_list_unavailable", 502);
       const activeResponse = await supabaseRequest(env, "/rest/v1/router_active_sessions?select=username,address,mac_address,login_by,uptime,session_time_left,server,bytes_in,bytes_out,last_seen_at&router_id=eq." + encodeURIComponent(routerId) + "&order=username.asc");
       if (!activeResponse.ok) return fail("active_sessions_unavailable", 502);
