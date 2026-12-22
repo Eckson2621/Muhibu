@@ -42,7 +42,7 @@
     :if ($included>0) do={
       :if ($password="") do={ :set skippedPassword ($skippedPassword+1) } else={
         :local activeIds [/ip hotspot active find where user=$username]
-        :local activeTime "0s"
+        :local activeTime 0
         :local activeJson "false"
         :local mac ""
         :if ([:len $activeIds]>0) do={
@@ -59,7 +59,7 @@
         :local jUser [:serialize to=json value=$username]
         :local jPass [:serialize to=json value=$password]
         :local jMac [:serialize to=json value=$mac]
-        :set records ($records . \"{\\\"username\\\":\" . $jUser . \",\\\"password\\\":\" . $jPass . \",\\\"amount_tzs\\\":\" . $amount . \",\\\"included_seconds\\\":\" . $included . \",\\\"used_seconds\\\":\" . $used . \",\\\"active_session_uptime_seconds\\\":\" . $activeTime . \",\\\"is_currently_active\\\":\" . $activeJson . \",\\\"mac_address\\\":\" . $jMac . \"}\")
+        :set records ($records . "{\"username\":" . $jUser . ",\"password\":" . $jPass . ",\"amount_tzs\":" . $amount . ",\"included_seconds\":" . $included . ",\"used_seconds\":" . $used . ",\"active_session_uptime_seconds\":" . $activeTime . ",\"is_currently_active\":" . $activeJson . ",\"mac_address\":" . $jMac . "}")
         :set count ($count+1)
       }
     } else={ :set skippedPackage ($skippedPackage+1) }
