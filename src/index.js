@@ -565,6 +565,21 @@ const supabaseRequest = async (env, path, options = {}) => {
   });
 };
 
+const supabaseGetAllRows = async (env, path, pageSize = 1000) => {
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const response = await supabaseRequest(env, path, {
+      headers: { "Range-Unit": "items", Range: `${offset}-${offset + pageSize - 1}` }
+    });
+    if (!response.ok) return response;
+    const page = await response.json();
+    if (!Array.isArray(page)) return new Response(JSON.stringify({ error: "invalid_paged_response" }), { status: 502, headers: { "content-type": "application/json" } });
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return new Response(JSON.stringify(rows), { status: 200, headers: { "content-type": "application/json" } });
+};
+
 const authenticatedUser = async (request, env) => {
   const authorization = request.headers.get("authorization") || "";
   if (!authorization.startsWith("Bearer ")) return null;
@@ -1725,9 +1740,9 @@ export default {
       const ownedRouters = await ownership.json();
       const ownedRouter = ownedRouters[0];
       if (!ownedRouter) return fail("approved_router_not_found", 404);
-      const response = await supabaseRequest(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,voucher_code,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,activated_at,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=50000");
+      const response = await supabaseGetAllRows(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,code_hint,voucher_code,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,activated_at,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc");
       if (!response.ok) return fail("voucher_list_unavailable", 502);
-      const sessionUsageResponse = await supabaseRequest(env, "/rest/v1/voucher_sessions?select=voucher_id,used_seconds,status&router_id=eq." + encodeURIComponent(routerId) + "&limit=2000");
+      const sessionUsageResponse = await supabaseGetAllRows(env, "/rest/v1/voucher_sessions?select=voucher_id,used_seconds,status&router_id=eq." + encodeURIComponent(routerId));
       if (!sessionUsageResponse.ok) return fail("voucher_usage_unavailable", 502);
       const sessionUsageByVoucher = new Map();
       for (const session of await sessionUsageResponse.json()) {
@@ -1737,7 +1752,7 @@ export default {
         if (session.status === "active") current.active_session_uptime_seconds += used;
         sessionUsageByVoucher.set(session.voucher_id, current);
       }
-      const legacyResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc&limit=50000");
+      const legacyResponse = await supabaseGetAllRows(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc");
       if (!legacyResponse.ok) return fail("legacy_voucher_list_unavailable", 502);
       const activeResponse = await supabaseRequest(env, "/rest/v1/router_active_sessions?select=username,address,mac_address,login_by,uptime,session_time_left,server,bytes_in,bytes_out,last_seen_at&router_id=eq." + encodeURIComponent(routerId) + "&order=username.asc");
       if (!activeResponse.ok) return fail("active_sessions_unavailable", 502);
@@ -1756,7 +1771,7 @@ export default {
         (historyTo ? "&connected_at=lt." + encodeURIComponent(new Date(Date.parse(localDateStartUtc(historyTo)) + 86400000).toISOString()) : "");
       const historyResponse = await supabaseRequest(env, "/rest/v1/router_client_history?select=id,username,address,mac_address,login_by,server,bytes_in,bytes_out,connected_at,last_seen_at,disconnected_at&router_id=eq." + encodeURIComponent(routerId) + "&order=connected_at.desc&limit=" + encodeURIComponent(String(historyLimit + 1)) + "&offset=" + encodeURIComponent(String(historyOffset)) + historyDateFilter);
       if (!historyResponse.ok) return fail("client_history_unavailable", 502);
-      const commandResponse = await supabaseRequest(env, "/rest/v1/router_commands?select=payload,status,created_at,acknowledged_at&router_id=eq." + encodeURIComponent(routerId) + "&command_type=eq.voucher_upsert&order=created_at.desc&limit=1000");
+      const commandResponse = await supabaseGetAllRows(env, "/rest/v1/router_commands?select=payload,status,created_at,acknowledged_at&router_id=eq." + encodeURIComponent(routerId) + "&command_type=eq.voucher_upsert&order=created_at.desc");
       if (!commandResponse.ok) return fail("voucher_sync_status_unavailable", 502);
       const syncByVoucher = new Map();
       for (const command of await commandResponse.json()) {
