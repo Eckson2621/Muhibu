@@ -212,7 +212,8 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
  }
  // Include both legacy MikroTik imports and newly generated vouchers. Legacy rows may use calendar-time packages, so time_mode must not hide customers who have already used a voucher.
  const synced=latestClientVouchers.filter(v=>Boolean(v.last_router_sync_at||v.source_snapshot_at));
- const voucherByUsername=new Map(synced.map(v=>[usernameOf(v),v]).filter(([key])=>!!key));
+ // Match live Hotspot sessions against every voucher record, including newly activated vouchers whose first router-sync timestamp is still missing.
+ const voucherByUsername=new Map(latestClientVouchers.map(v=>[usernameOf(v),v]).filter(([key])=>!!key));
  const online=[...activeByUsername.entries()].filter(([key])=>voucherByUsername.has(key)).map(([key,session])=>{
   const voucher=voucherByUsername.get(key)||latestClientVouchers.find(v=>usernameOf(v)===key)||{};
   return {...voucher,router_username:session.username,is_currently_active:true,active_session:session};
@@ -227,7 +228,10 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   const previous=historyByUsername.get(key);
   if(!previous||new Date(session.disconnected_at)>new Date(previous.disconnected_at))historyByUsername.set(key,session);
  }
- const offline=syncFresh?[...voucherByUsername.keys()]
+ const offlineVoucherKeys=[...voucherByUsername.entries()]
+  .filter(([key,v])=>Boolean(v.last_router_sync_at||v.source_snapshot_at||v.activated_at||Number(v.used_seconds||0)>0||historyByUsername.has(key)))
+  .map(([key])=>key);
+ const offline=syncFresh?offlineVoucherKeys
   .filter(key=>!activeByUsername.has(key))
   .map(key=>{
    const voucher=voucherByUsername.get(key)||latestClientVouchers.find(v=>usernameOf(v)===key)||{};
@@ -235,7 +239,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
    return {...voucher,router_username:voucher.router_username||voucher.username||history?.username||key,
     used_seconds:Number(voucher.used_seconds||0),is_currently_active:false,last_history_session:history};
   })
-  .filter(v=>!["expired","exhausted","revoked"].includes(String(v.status||"").toLowerCase())&&(Number(v.used_seconds||0)>0||Boolean(v.last_history_session))):[];
+  .filter(v=>!["expired","exhausted","revoked"].includes(String(v.status||"").toLowerCase())&&(Number(v.used_seconds||0)>0||Boolean(v.activated_at)||Boolean(v.last_history_session))):[];
  const expired=syncFresh?[...voucherByUsername.entries()]
   .filter(([key,v])=>["expired","exhausted"].includes(String(v.status||"").toLowerCase()))
   .map(([key,v])=>({...v,router_username:v.router_username||v.username||key,used_seconds:Number(v.used_seconds||0),is_currently_active:false,last_history_session:historyByUsername.get(key)||null})):[];
