@@ -213,7 +213,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
  // Include both legacy MikroTik imports and newly generated vouchers. Legacy rows may use calendar-time packages, so time_mode must not hide customers who have already used a voucher.
  const synced=latestClientVouchers.filter(v=>Boolean(v.last_router_sync_at||v.source_snapshot_at));
  const voucherByUsername=new Map(synced.map(v=>[usernameOf(v),v]).filter(([key])=>!!key));
- const online=[...activeByUsername.entries()].map(([key,session])=>{
+ const online=[...activeByUsername.entries()].filter(([key])=>voucherByUsername.has(key)).map(([key,session])=>{
   const voucher=voucherByUsername.get(key)||latestClientVouchers.find(v=>usernameOf(v)===key)||{};
   return {...voucher,router_username:session.username,is_currently_active:true,active_session:session};
  }).filter(v=>!["expired","exhausted","revoked"].includes(String(v.status||"").toLowerCase()));
@@ -227,7 +227,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   const previous=historyByUsername.get(key);
   if(!previous||new Date(session.disconnected_at)>new Date(previous.disconnected_at))historyByUsername.set(key,session);
  }
- const offline=syncFresh?[...new Set([...voucherByUsername.keys(),...historyByUsername.keys()])]
+ const offline=syncFresh?[...voucherByUsername.keys()]
   .filter(key=>!activeByUsername.has(key))
   .map(key=>{
    const voucher=voucherByUsername.get(key)||latestClientVouchers.find(v=>usernameOf(v)===key)||{};
