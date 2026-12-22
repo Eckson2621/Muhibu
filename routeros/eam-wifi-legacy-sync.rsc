@@ -29,7 +29,9 @@
   :if (([:pick $username 0 3]="EAM") && ([:pick $username 0 4]!="EAM-") && ([:len $username]!=13) && ($username!="default-trial")) do={
     :local password [/ip hotspot user get $userId password]
     :local quota [:tostr [/ip hotspot user get $userId limit-uptime]]
-    :local used [:tostr [/ip hotspot user get $userId uptime]]
+    :local usedRaw [:tostr [/ip hotspot user get $userId uptime]]
+    :local usedNs [:tonsec [:totime $usedRaw]]
+    :local used [:tonum ($usedNs / 1000000000)]
     :local amount 0
     :local included 0
     :if (($quota="2h") || ($quota="2:00:00") || ($quota="02:00:00")) do={ :set amount 200; :set included 7200 }
@@ -46,7 +48,9 @@
         :if ([:len $activeIds]>0) do={
           :local activeId [:pick $activeIds 0]
           :set activeJson "true"
-          :set activeTime [:tostr [/ip hotspot active get $activeId uptime]]
+          :local activeRaw [:tostr [/ip hotspot active get $activeId uptime]]
+          :local activeNs [:tonsec [:totime $activeRaw]]
+          :set activeTime [:tostr [:tonum ($activeNs / 1000000000)]]
           :set mac [/ip hotspot active get $activeId mac-address]
         }
         :if ($count>=100) do={ :log warning "MUHIBU legacy sync: batch limit 100 reached"; :break }
@@ -55,7 +59,7 @@
         :local jUser [:serialize to=json value=$username]
         :local jPass [:serialize to=json value=$password]
         :local jMac [:serialize to=json value=$mac]
-        :set records ($records . "{\"username\":" . $jUser . ",\"password\":" . $jPass . ",\"amount_tzs\":" . $amount . ",\"included_seconds\":" . $included . ",\"used_seconds\":\"" . $used . "\",\"active_session_uptime_seconds\":\"" . $activeTime . "\",\"is_currently_active\":" . $activeJson . ",\"mac_address\":" . $jMac . "}")
+        :set records ($records . "{\\\"username\\\":" . $jUser . ",\\\"password\\\":" . $jPass . ",\\\"amount_tzs\\\":" . $amount . ",\\\"included_seconds\\\":" . $included . ",\\\"used_seconds\\\":" . $used . ",\\\"active_session_uptime_seconds\\\":" . $activeTime . ",\\\"is_currently_active\\\":" . $activeJson . ",\\\"mac_address\\\":" . $jMac . "}")
         :set count ($count+1)
       }
     } else={ :set skippedPackage ($skippedPackage+1) }
