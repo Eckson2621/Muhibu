@@ -1555,12 +1555,12 @@ export default {
       const stored = typeof router?.router_token_hash === "string" ? (router.router_token_hash.startsWith("\\x") ? router.router_token_hash.slice(2) : router.router_token_hash).toLowerCase() : "";
       if (!router || !safeEqual(stored, await sha256Hex(token))) return fail("invalid_router_credentials", 401);
       if (typeof body.ok !== "boolean") return fail("invalid_command_ack_result", 400);
-      const commandFilter = "&id=eq." + encodeURIComponent(commandId) + "&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)";
-      const commandLookup = await supabaseRequest(env, "/rest/v1/router_commands?select=id,attempts" + commandFilter);
+      const commandFilter = "id=eq." + encodeURIComponent(commandId) + "&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)";
+      const commandLookup = await supabaseRequest(env, "/rest/v1/router_commands?select=id,attempts&" + commandFilter);
       if (!commandLookup.ok) return fail("command_lookup_failed", 502);
       const pendingCommand = (await commandLookup.json())[0];
       if (!pendingCommand) return fail("pending_command_not_found", 404);
-      const result = await supabaseRequest(env, "/rest/v1/router_commands" + commandFilter, {
+      const result = await supabaseRequest(env, "/rest/v1/router_commands?" + commandFilter, {
         method: "PATCH", headers: { prefer: "return=representation" },
         body: JSON.stringify({
           status: body.ok ? "acknowledged" : "failed",
