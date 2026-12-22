@@ -17,6 +17,17 @@ const closeDormantMigration = readFileSync("migrations/20261219_close_dormant_vo
 const resumeGuardMigration = readFileSync("migrations/20261219_guard_session_resume_on_voucher_state.sql", "utf8");
 const statusPage = readFileSync("hotspot/status.html", "utf8");
 
+for (const assertion of [
+  ["business_location", "Global router overview must include business location"],
+  ["voucher_value_tzs", "Global router overview must report issued voucher value"],
+  ["active_clients", "Global router overview must show fresh active-client counts"],
+  ["pending_commands", "Global router overview must report queued commands"],
+  ['url.pathname.endsWith("/disable") && url.pathname.includes("/users/")', "Remote Hotspot account disable route must be wired"],
+  ["queued_until_router_reconnects", "Offline router actions must remain queued until reconnection"],
+  ["attempts: Math.max(0, Number(pendingCommand.attempts) || 0) + 1", "Router command retries must be tracked on acknowledgement"],
+  ["Zima akaunti ya Hotspot", "Online EAM Hotspot users must have a remote disable control"]
+]) assert.ok(worker.includes(assertion[0]), assertion[1]);
+
 for (const route of [
   "/api/router/active-sessions",
   "/api/router/vouchers/usage-sync",
