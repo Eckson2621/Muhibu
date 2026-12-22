@@ -151,7 +151,7 @@ function makeVoucherCard(v){
  const p=document.createElement("p");p.className="muted";
  if(v.voucher_type==="legacy"||v.time_mode==="uptime"){const included=Number(v.included_seconds||0),storedUsed=Math.min(included,Number(v.used_seconds||0));const routerLeft=v.is_currently_active?parseRouterDurationSeconds(v.active_session?.session_time_left):null;const remaining=routerLeft===null?Math.max(0,included-storedUsed):Math.min(included,routerLeft);const used=routerLeft===null?storedUsed:Math.max(0,included-remaining);p.textContent="Imetumika: "+formatDurationClock(used)+" · Imebaki: "+formatDurationClock(remaining)+(v.is_currently_active?" · Inaendelea kutumika":" · Muda umesimama ikiwa offline")+(v.last_router_sync_at?" · Takwimu zimesawazishwa":" · Inasubiri matumizi")}
  else{p.textContent="Kifurushi cha muda wa kalenda"}
- const st=document.createElement("span");st.className="status";st.textContent=v.is_currently_active?"INATUMIKA SASA":voucherStatusLabel(v.status);
+ const st=document.createElement("span");st.className="status";st.textContent=v.is_currently_active?"INATUMIKA SASA":voucherStatusLabel(voucherState(v));
  const when=document.createElement("p");when.className="muted";when.textContent=new Date(v.created_at).toLocaleString();
  el.append(h,credentials,p,st,when);if(v.voucher_type!=="legacy"&&voucherState(v)==="unused"){const sale=document.createElement("button");sale.type="button";sale.textContent="Thibitisha imeuzwa";sale.style.marginTop="10px";sale.onclick=()=>sellVoucher(v,sale);el.append(sale)}return el;
 }
