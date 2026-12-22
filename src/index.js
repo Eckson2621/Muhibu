@@ -241,11 +241,14 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   })
   .filter(v=>!["expired","exhausted","revoked"].includes(String(v.status||"").toLowerCase())&&(Number(v.used_seconds||0)>0||Boolean(v.activated_at)||Boolean(v.last_history_session))):[];
  const expired=syncFresh?[...voucherByUsername.entries()]
-  .filter(([key,v])=>["expired","exhausted"].includes(String(v.status||"").toLowerCase()))
+  .filter(([key,v])=>String(v.status||"").toLowerCase()==="expired")
+  .map(([key,v])=>({...v,router_username:v.router_username||v.username||key,used_seconds:Number(v.used_seconds||0),is_currently_active:false,last_history_session:historyByUsername.get(key)||null})):[];
+ const completed=syncFresh?[...voucherByUsername.entries()]
+  .filter(([key,v])=>String(v.status||"").toLowerCase()==="exhausted")
   .map(([key,v])=>({...v,router_username:v.router_username||v.username||key,used_seconds:Number(v.used_seconds||0),is_currently_active:false,last_history_session:historyByUsername.get(key)||null})):[];
  // Online and offline totals are shown in their section headings below; keep only the overall usage total here to avoid repeating each function title.
  const summaryItems=syncFresh
-  ?[[online.length+offline.length+expired.length,"Jumla ya vocha zenye matumizi"]]
+  ?[[online.length+offline.length+expired.length+completed.length,"Jumla ya vocha zenye matumizi"]]
   :[["—","Hali haijathibitishwa"],[activeSync?.last_synced_at?new Date(activeSync.last_synced_at).toLocaleString():"Hakuna sync iliyopokelewa","Sync ya mwisho"],[activeSync?.age_seconds!=null?Math.floor(activeSync.age_seconds/60)+" dk":"—","Umri wa taarifa"]]
  for(const [value,label] of summaryItems){
   const box=document.createElement("div");box.className="voucher-stat";const n=document.createElement("strong");n.textContent=value;const t=document.createElement("span");t.textContent=label;box.append(n,t);summary.append(box);
@@ -268,7 +271,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
    const history=v.last_history_session||null;
     const routerRemaining=isOnline?parseRouterDurationSeconds(session?.session_time_left):null;const remaining=routerRemaining===null?Math.max(0,included-storedUsed):Math.min(included,routerRemaining);const used=routerRemaining===null?storedUsed:Math.max(0,included-remaining);details.textContent=(v.amount_tzs?"Kifurushi: TSh "+Number(v.amount_tzs).toLocaleString("en-US")+" · ":"")+(v.included_seconds?"Imetumika: "+formatDurationClock(used)+" · Imebaki: "+formatDurationClock(remaining):history?"Matumizi ya mwisho: "+new Date(history.connected_at).toLocaleString()+" – "+new Date(history.disconnected_at).toLocaleString():"Session: "+(session?.uptime||""));
    const sync=document.createElement("p");sync.className="muted";
-   sync.textContent=isOnline?"IP: "+(session?.address||"—")+" · MAC: "+(session?.mac_address||"—")+" · Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Download: "+formatBytes(session?.bytes_out||0)+" · Upload: "+formatBytes(session?.bytes_in||0)+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):badgeLabel==="EXPIRED"?"Hali: EXPIRED · Muda wa kifurushi umekamilika · Historia ya mwisho: "+(history?.disconnected_at?new Date(history.disconnected_at).toLocaleString():"Haipo") :history?"Hali: OFFLINE · IP ya mwisho: "+(history.address||"—")+" · MAC: "+(history.mac_address||"—")+" · Login: "+(history.login_by||"—")+" · Alitoka: "+new Date(history.disconnected_at).toLocaleString():"Hali: haipo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
+   sync.textContent=isOnline?"IP: "+(session?.address||"—")+" · MAC: "+(session?.mac_address||"—")+" · Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Download: "+formatBytes(session?.bytes_out||0)+" · Upload: "+formatBytes(session?.bytes_in||0)+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):badgeLabel==="EXPIRED"?"Hali: EXPIRED · Uhalali wa vocha umeisha · Historia ya mwisho: "+(history?.disconnected_at?new Date(history.disconnected_at).toLocaleString():"Haipo"):badgeLabel==="COMPLETED"?"Hali: IMEKAMILIKA · Kiasi chote cha muda/matumizi kimetumika · Historia ya mwisho: "+(history?.disconnected_at?new Date(history.disconnected_at).toLocaleString():"Haipo"):history?"Hali: OFFLINE · IP ya mwisho: "+(history.address||"—")+" · MAC: "+(history.mac_address||"—")+" · Login: "+(history.login_by||"—")+" · Alitoka: "+new Date(history.disconnected_at).toLocaleString():"Hali: haipo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
    const bar=document.createElement("div");bar.style.cssText="height:7px;background:#29495a;border-radius:20px;overflow:hidden;margin-top:10px";
    const fill=document.createElement("div");fill.style.cssText="height:7px;background:"+(isOnline?"#16b8a8":"#d5a84a")+";width:"+(included?Math.min(100,used/included*100):0)+"%";bar.append(fill);
    card.append(head,details,sync,bar);
@@ -288,6 +291,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   makeSection("Wateja Online",online,true);
   makeSection("Wateja Offline",offline,false);
   makeSection("Vocha Zime-expire",expired,false,"EXPIRED");
+  makeSection("Vocha Zilizokamilika",completed,false,"COMPLETED");
  }else{
   const stale=document.createElement("section");stale.className="voucher-group";
   const title=document.createElement("h3");title.textContent="HALI YA SASA HAijathibitishwa";stale.append(title);
