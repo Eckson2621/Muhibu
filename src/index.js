@@ -133,6 +133,7 @@ let activeVoucherFilter="";
 let activeVoucherAmount=null;
 function voucherFilterMatches(v,state){
  const actual=voucherState(v);
+ if(state==="sold")return Boolean(v.sold_at);
  if(state==="pending")return actual==="pending"||actual==="not_queued";
  return actual===state;
 }
@@ -159,7 +160,7 @@ function renderVoucherGroups(vouchers){
  const summary=$("voucherSummary"),list=$("voucherList");summary.innerHTML="";list.innerHTML="";
  const totals={total:vouchers.length,used:0,sold:0,unused:0,pending:0,failed:0,expired:0,revoked:0},groups=new Map();
  for(const p of voucherPackageCatalog||[]){const amount=Number(p.price_tzs);if(!groups.has(amount))groups.set(amount,{amount,name:p.name||("Kifurushi TSh "+amount),vouchers:[]})}
- for(const v of vouchers){const amount=Number(v.amount_tzs)||0;if(!groups.has(amount))groups.set(amount,{amount,name:v.package_name||("Kifurushi TSh "+amount),vouchers:[]});groups.get(amount).vouchers.push(v);const state=voucherState(v);if(state==="used")totals.used++;else if(state==="sold")totals.sold++;else if(state==="unused")totals.unused++;else if(state==="pending"||state==="not_queued")totals.pending++;else if(state==="failed")totals.failed++;else if(state==="expired")totals.expired++;else if(state==="revoked")totals.revoked++}
+ for(const v of vouchers){const amount=Number(v.amount_tzs)||0;if(!groups.has(amount))groups.set(amount,{amount,name:v.package_name||("Kifurushi TSh "+amount),vouchers:[]});groups.get(amount).vouchers.push(v);const state=voucherState(v);if(v.sold_at)totals.sold++;if(state==="used")totals.used++;else if(state==="unused")totals.unused++;else if(state==="pending"||state==="not_queued")totals.pending++;else if(state==="failed")totals.failed++;else if(state==="expired")totals.expired++;else if(state==="revoked")totals.revoked++}
  const totalBox=document.createElement("div");totalBox.className="voucher-stat";const totalValue=document.createElement("strong");totalValue.textContent=totals.total;const totalLabel=document.createElement("span");totalLabel.textContent="Jumla ya vocha";totalBox.append(totalValue,totalLabel);summary.append(totalBox);
  const filters=[["sold","Zimeuzwa"],["unused","Hazijauzwa"],["used","Zimetumika"],["pending","Zinasubiri router"],["failed","Zimeshindwa"],["expired","Zime-expire"],["revoked","Zimefutwa"]];
  for(const [key,label] of filters){const button=document.createElement("button");button.type="button";button.className="voucher-stat-button"+(activeVoucherFilter===key?" active":"");button.innerHTML="<strong>"+totals[key]+"</strong><span>"+label+"</span>";button.setAttribute("aria-pressed",activeVoucherFilter===key?"true":"false");button.onclick=()=>{activeVoucherFilter=activeVoucherFilter===key?"":key;activeVoucherAmount=null;renderVoucherGroups(vouchers)};summary.append(button)}
@@ -168,7 +169,7 @@ function renderVoucherGroups(vouchers){
  for(const group of [...groups.values()].sort((a,b)=>a.amount-b.amount)){
   if(activeVoucherAmount!==null&&group.amount!==activeVoucherAmount)continue;
   const counts={total:group.vouchers.length,used:0,sold:0,unused:0,pending:0,failed:0,expired:0,revoked:0};
-  for(const v of group.vouchers){const state=voucherState(v);if(state==="used")counts.used++;else if(state==="sold")counts.sold++;else if(state==="unused")counts.unused++;else if(state==="pending"||state==="not_queued")counts.pending++;else if(state==="failed")counts.failed++;else if(state==="expired")counts.expired++;else if(state==="revoked")counts.revoked++}
+  for(const v of group.vouchers){const state=voucherState(v);if(v.sold_at)counts.sold++;if(state==="used")counts.used++;else if(state==="unused")counts.unused++;else if(state==="pending"||state==="not_queued")counts.pending++;else if(state==="failed")counts.failed++;else if(state==="expired")counts.expired++;else if(state==="revoked")counts.revoked++}
   const section=document.createElement("section");section.className="voucher-group";
   const head=document.createElement("div");head.className="voucher-group-head";
   const titleWrap=document.createElement("div");const title=document.createElement("h3");title.textContent=group.name;const price=document.createElement("div");price.className="price";price.textContent="TSh "+group.amount.toLocaleString("en-US");titleWrap.append(title,price);head.append(titleWrap);
