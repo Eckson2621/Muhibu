@@ -1113,7 +1113,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/api/routers") {
       const user = await authenticatedUser(request, env);
       if (!user) return fail("authentication_required", 401);
-      const businessesResponse = await supabaseRequest(env, "/rest/v1/businesses?select=id,name,status&owner_user_id=eq." + encodeURIComponent(user.id) + "&status=eq.approved");
+      const businessesResponse = await supabaseRequest(env, "/rest/v1/businesses?select=id,name,status,location&owner_user_id=eq." + encodeURIComponent(user.id) + "&status=eq.approved");
       if (!businessesResponse.ok) return fail("router_business_list_unavailable", 502);
       const businesses = await businessesResponse.json();
       if (!businesses.length) return json({ ok: true, businesses: [], routers: [] });
@@ -1183,7 +1183,7 @@ export default {
       return json({ ok: true, businesses, routers });
     }
 
-    if (request.method === "POST" && url.pathname.startsWith("/api/routers/") && url.pathname.endsWith("/users/disable")) {
+    if (request.method === "POST" && url.pathname.startsWith("/api/routers/") && url.pathname.endsWith("/disable") && url.pathname.includes("/users/")) {
       const user = await authenticatedUser(request, env);
       if (!user) return fail("authentication_required", 401);
       const parts = url.pathname.split("/");
