@@ -11,7 +11,7 @@
   # Prevent overlapping runs (scheduler + manual run).
   :if ([/system script job print count-only as-value where script=[:jobname]] > 1) do={
     :log warning "EAM-WIFI agent: another run is already active"
-    :return
+    :return false
   }
 
   :local routerId "591a63da-3c86-4ec7-ad1d-404f91a7f587"
@@ -23,7 +23,7 @@
   }
   :if ($heartbeatId="") do={
     :log error "EAM-WIFI agent: existing heartbeat script not found"
-    :return
+    :return false
   }
 
   :local heartbeatSource [/system script get $heartbeatId source]
@@ -31,18 +31,18 @@
   :local tokenStart [:find $heartbeatSource $tokenMarker]
   :if ([:typeof $tokenStart]="nil") do={
     :log error "EAM-WIFI agent: token declaration not found"
-    :return
+    :return false
   }
   :set tokenStart ($tokenStart + 14)
   :local tokenEnd [:find $heartbeatSource "\"" $tokenStart]
   :if ([:typeof $tokenEnd]="nil") do={
     :log error "EAM-WIFI agent: token terminator not found"
-    :return
+    :return false
   }
   :local token [:pick $heartbeatSource $tokenStart $tokenEnd]
   :if ([:len $token]!=64) do={
     :log error "EAM-WIFI agent: stored token has invalid length"
-    :return
+    :return false
   }
 
   # Check in and safely catch network/TLS/HTTP errors.
@@ -55,11 +55,11 @@
   }]
   :if ($checkinFailed) do={
     :log warning ("EAM-WIFI agent: check-in failed: ".$checkinError)
-    :return
+    :return false
   }
   :if (($checkinResult->"status")!="finished") do={
     :log warning "EAM-WIFI agent: check-in did not finish"
-    :return
+    :return false
   }
 
   :local result
@@ -71,13 +71,13 @@
   }]
   :if ($decodeFailed) do={
     :log error ("EAM-WIFI agent: invalid check-in JSON: ".$decodeError)
-    :return
+    :return false
   }
 
   :local commands ($result->"commands")
   :if ([:typeof $commands]!="array") do={
     :log warning "EAM-WIFI agent: response has no valid commands array"
-    :return
+    :return false
   }
 
   :foreach command in=$commands do={
