@@ -62,6 +62,9 @@ assert.ok(worker.includes("parseRouterDurationSeconds(session?.session_time_left
 assert.ok(worker.includes("Muda umesimama ikiwa offline"), "Offline pause state must be visible to the operator");
 assert.ok(worker.includes("RouterOS ndiyo chanzo cha muda uliobaki"), "The UI must explain RouterOS as the authoritative timer");
 assert.ok(worker.includes("limit-uptime=$limitText"), "New RouterOS vouchers must enforce their uptime quota on the router");
+assert.ok(worker.includes(':tonum $validitySecondsRaw'), "Calendar validity values returned as JSON strings must be normalized before numeric validation");
+assert.ok(worker.includes('validity_seconds: pkg.validity_seconds == null ? null : Number(pkg.validity_seconds)'), "New calendar voucher commands must send validity_seconds as a JSON number");
+assert.ok(worker.includes(':onerror commandError in={') && worker.includes('MUHIBU command failed '), "RouterOS command failures must log the actual RouterOS error for diagnosis");
 
 
 assert.ok(worker.includes('const code = "EAM" + part'), "New voucher generator must use EAM + 10 unhyphenated characters");

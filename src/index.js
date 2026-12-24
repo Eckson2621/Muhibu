@@ -1077,13 +1077,16 @@ export default {
         "    :local commandPayload ($cmd->\"payload\")",
         "    :local voucherId ($commandPayload->\"voucher_id\")",
         "    :local succeeded true",
-        "    :do {",
+        ":local commandError \"\"",
+        "    :onerror commandError in={",
         "      :if ($commandType=\"voucher_upsert\") do={",
         "        :local username ($commandPayload->\"username\")",
         "        :local password ($commandPayload->\"password\")",
         "        :local seconds ($commandPayload->\"included_seconds\")",
         "        :local timeMode ($commandPayload->\"time_mode\")",
-        "        :local validitySeconds ($commandPayload->\"validity_seconds\")",
+        "        :local validitySecondsRaw ($commandPayload->\"validity_seconds\")",
+        ":local validitySeconds $validitySecondsRaw",
+        ":if ([:typeof $validitySecondsRaw]=\"str\") do={ :set validitySeconds [:tonum $validitySecondsRaw] }",
         "        :local voucherComment (\"EAM-WIFI:\" . $voucherId)",
         "        :local existingByVoucher [/ip hotspot user find where comment=$voucherComment]",
         "        :if ([:len $existingByVoucher] = 0) do={ :set existingByVoucher [/ip hotspot user find where comment=$voucherId] }",
@@ -1121,7 +1124,7 @@ export default {
         "          }",
         "        } else={ :error \"Unsupported MUHIBU command\" }",
         "      }",
-        "    } on-error={ :set succeeded false }",
+        "    } do={ :set succeeded false; :log warning (\"MUHIBU command failed \" . $commandId . \": \" . $commandError) }",
         "    :local ackOk \"false\"",
         "    :if ($succeeded) do={ :set ackOk \"true\" }",
         "    :local ackPayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"command_id\\\":\\\"\" . $commandId . \"\\\",\\\"ok\\\":\" . $ackOk . \"}\")",
@@ -1736,7 +1739,7 @@ export default {
           password: generated[index].code,
           time_mode: pkg.time_mode,
           included_seconds: pkg.included_seconds || null,
-          validity_seconds: pkg.validity_seconds || null
+          validity_seconds: pkg.validity_seconds == null ? null : Number(pkg.validity_seconds)
         }
       }));
       const queued = await supabaseRequest(env, "/rest/v1/router_commands", {
