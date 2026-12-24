@@ -117,11 +117,14 @@
           :local voucherComment ("EAM-WIFI:" . $voucherId)
           :local existing [/ip hotspot user find where comment=$voucherComment]
           :if ([:len $existing]=0) do={ :set existing [/ip hotspot user find where comment=$voucherId] }
+          # Adopt an older imported user by exact username to avoid duplicate-name failures.
+          :if ([:len $existing]=0) do={ :set existing [/ip hotspot user find where name=$username] }
           :if ([:len $existing]=0) do={
             /ip hotspot user add name=$username password=$password server=all profile=default limit-uptime=$limit comment=$voucherComment
           } else={
+            # Preserve existing password, uptime counters, limits and active state.
             :local existingId [:pick $existing 0]
-            /ip hotspot user set $existingId name=$username password=$password server=all profile=default limit-uptime=$limit disabled=no
+            /ip hotspot user set $existingId comment=$voucherComment
           }
         } else={
           :if ($commandType="voucher_disable") do={
