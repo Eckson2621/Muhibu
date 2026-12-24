@@ -193,4 +193,4 @@
 }
 
 /system scheduler add name="eam-wifi-command-agent" interval=1m policy=ftp,read,write,test on-event="/system script run eam-wifi-command-agent"
-/system script run eam-wifi-command-agent
+# The scheduler starts the agent on its next interval; keep import non-blocking.
