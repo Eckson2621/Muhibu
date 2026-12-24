@@ -22,7 +22,7 @@ for (const assertion of [
   ["voucher_value_tzs", "Global router overview must report issued voucher value"],
   ["active_clients", "Global router overview must show fresh active-client counts"],
   ["pending_commands", "Global router overview must report queued commands"],
-  ['&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=20', "Retry queue must prioritize least-attempted commands to prevent starvation"],
+  ['&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50', "Retry queue must prioritize least-attempted commands to prevent starvation"],
   ['url.pathname.endsWith("/disable") && url.pathname.includes("/users/")', "Remote Hotspot account disable route must be wired"],
   ["queued_until_router_reconnects", "Offline router actions must remain queued until reconnection"],
   ["attempts: Math.max(0, Number(pendingCommand.attempts) || 0) + 1", "Router command retries must be tracked on acknowledgement"],
