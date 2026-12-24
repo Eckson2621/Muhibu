@@ -148,12 +148,18 @@
               :if ([:len $removeMatches]=0) do={ :set removeMatches [/ip hotspot user find where comment=$voucherId] }
               :local legacyUsername ($commandPayload->"username")
               :if ([:len $removeMatches]=0 && [:typeof $legacyUsername]="str" && [:len $legacyUsername]>0) do={ :set removeMatches [/ip hotspot user find where name=$legacyUsername] }
+              # Remove each matching record individually; RouterOS does not
+              # reliably accept a multi-ID variable as a remove argument.
               :foreach removeId in=$removeMatches do={
                 :local removeName [/ip hotspot user get $removeId name]
                 :local removeActive [/ip hotspot active find where user=$removeName]
-                :if ([:len $removeActive]>0) do={ /ip hotspot active remove $removeActive }
+                :foreach activeId in=$removeActive do={
+                  /ip hotspot active remove $activeId
+                }
                 :local removeCookies [/ip hotspot cookie find where user=$removeName]
-                :if ([:len $removeCookies]>0) do={ /ip hotspot cookie remove $removeCookies }
+                :foreach cookieId in=$removeCookies do={
+                  /ip hotspot cookie remove $cookieId
+                }
                 /ip hotspot user remove $removeId
               }
             } else={
