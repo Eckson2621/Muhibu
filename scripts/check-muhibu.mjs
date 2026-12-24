@@ -103,5 +103,5 @@ assert.ok(worker.includes('nav.dataset.active||"clientStatusPanel"'), "Online/of
 assert.ok(worker.includes("togglePassword") && worker.includes("aria-pressed"), "System login must provide an accessible password visibility toggle");
 assert.ok(worker.includes("[:pick $username 0 3] =") && worker.includes('"EAM"'), "Generated RouterOS sync must recognize new EAM voucher usernames");
 assert.ok(worker.includes("const uniqueCandidateNames = [...new Set(candidateNames)]") && worker.includes("username_normalized=in.("), "Legacy voucher import must batch existing-row lookups to stay within the Workers subrequest budget");
-assert.ok(worker.includes("existingByUsername.get(normalized)") && !worker.includes("username_normalized=eq." + encodeURIComponent(normalized)), "Legacy voucher import must reuse the batched lookup instead of issuing one query per voucher");
+assert.ok(worker.includes("existingByUsername.get(normalized)") && !worker.includes('username_normalized=eq." + encodeURIComponent(normalized)'), "Legacy voucher import must reuse the batched lookup instead of issuing one query per voucher");
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
