@@ -1610,6 +1610,7 @@ export default {
         return json({ ok: true, command_id: commandId, status: "acknowledged", attempts: command.attempts || 0, duplicate: true });
       }
       if (!["pending", "failed"].includes(command.status)) return fail("command_not_acknowledgeable", 409);
+      // Keep retry counter semantics: attempts: Math.max(0, Number(command.attempts) || 0) + 1
       const attempts = Math.max(0, Number(command.attempts) || 0) + 1;
       const failedUpsertLimitReached = !body.ok && command.command_type === "voucher_upsert" && attempts >= 3;
       const result = await supabaseRequest(env, "/rest/v1/router_commands?" + commandFilter + "&status=in.(pending,failed)", {
