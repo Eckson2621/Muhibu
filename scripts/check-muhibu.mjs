@@ -25,7 +25,9 @@ for (const assertion of [
   ['&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50', "Retry queue must prioritize least-attempted commands to prevent starvation"],
   ['url.pathname.endsWith("/disable") && url.pathname.includes("/users/")', "Remote Hotspot account disable route must be wired"],
   ["queued_until_router_reconnects", "Offline router actions must remain queued until reconnection"],
-  ["attempts: Math.max(0, Number(pendingCommand.attempts) || 0) + 1", "Router command retries must be tracked on acknowledgement"],
+  ["attempts: Math.max(0, Number(command.attempts) || 0) + 1", "Router command retries must be tracked on acknowledgement"],
+  ['command.status === "acknowledged"', "Duplicate router ACKs must be idempotent"],
+  ['command_ack_race_lost', "Concurrent router ACK retries must be handled safely"],
   ["Zima akaunti ya Hotspot", "Online EAM Hotspot users must have a remote disable control"]
 ]) assert.ok(worker.includes(assertion[0]), assertion[1]);
 
