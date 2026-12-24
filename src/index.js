@@ -1580,23 +1580,39 @@ export default {
       const stored = typeof router?.router_token_hash === "string" ? (router.router_token_hash.startsWith("\\x") ? router.router_token_hash.slice(2) : router.router_token_hash).toLowerCase() : "";
       if (!router || !safeEqual(stored, await sha256Hex(token))) return fail("invalid_router_credentials", 401);
       if (typeof body.ok !== "boolean") return fail("invalid_command_ack_result", 400);
-      const commandFilter = "id=eq." + encodeURIComponent(commandId) + "&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)";
-      const commandLookup = await supabaseRequest(env, "/rest/v1/router_commands?select=id,attempts&" + commandFilter);
+      // ACK delivery is at-least-once: RouterOS may retry after a response is lost.
+      // Treat an already-acknowledged command as success instead of returning 404.
+      const commandFilter = "id=eq." + encodeURIComponent(commandId) + "&router_id=eq." + encodeURIComponent(routerId);
+      const commandLookup = await supabaseRequest(env, "/rest/v1/router_commands?select=id,status,attempts&" + commandFilter);
       if (!commandLookup.ok) return fail("command_lookup_failed", 502);
-      const pendingCommand = (await commandLookup.json())[0];
-      if (!pendingCommand) return fail("pending_command_not_found", 404);
-      const result = await supabaseRequest(env, "/rest/v1/router_commands?" + commandFilter, {
+      const command = (await commandLookup.json())[0];
+      if (!command) return fail("command_not_found", 404);
+      if (command.status === "acknowledged") {
+        return json({ ok: true, command_id: commandId, status: "acknowledged", attempts: command.attempts || 0, duplicate: true });
+      }
+      if (!["pending", "failed"].includes(command.status)) return fail("command_not_acknowledgeable", 409);
+      const pendingFilter = commandFilter + "&status=in.(pending,failed)";
+      const result = await supabaseRequest(env, "/rest/v1/router_commands?" + pendingFilter, {
         method: "PATCH", headers: { prefer: "return=representation" },
         body: JSON.stringify({
           status: body.ok ? "acknowledged" : "failed",
-          attempts: Math.max(0, Number(pendingCommand.attempts) || 0) + 1,
-          acknowledged_at: new Date().toISOString(),
+          attempts: Math.max(0, Number(command.attempts) || 0) + 1,
+          acknowledged_at: body.ok ? new Date().toISOString() : null,
           last_error: body.ok ? null : (typeof body.error === "string" ? body.error.slice(0,300) : "router_command_failed")
         })
       });
       if (!result.ok) return fail("command_ack_failed", 502);
       const rows = await result.json();
-      if (!rows.length) return fail("pending_command_not_found", 404);
+      if (!rows.length) {
+        // Another retry may have won the race. Re-read and accept only the terminal success.
+        const latest = await supabaseRequest(env, "/rest/v1/router_commands?select=id,status,attempts&" + commandFilter);
+        if (!latest.ok) return fail("command_ack_confirmation_failed", 502);
+        const current = (await latest.json())[0];
+        if (current?.status === "acknowledged") {
+          return json({ ok: true, command_id: commandId, status: "acknowledged", attempts: current.attempts || 0, duplicate: true });
+        }
+        return fail("command_ack_race_lost", 409);
+      }
       return json({ ok: true, command_id: commandId, status: rows[0].status, attempts: rows[0].attempts });
     }
 
