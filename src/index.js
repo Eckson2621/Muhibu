@@ -1454,6 +1454,25 @@ export default {
       const rows = [];
       const seen = new Set();
       let skippedNative = 0;
+      // Batch-read existing legacy vouchers once. A per-record lookup exceeds
+      // the Cloudflare Workers subrequest budget for a 100-voucher import.
+      const candidateNames = records
+        .map(item => typeof item.username === "string" ? item.username.trim().toUpperCase() : "")
+        .filter(username => /^EAM[A-Z0-9-]{3,24}$/i.test(username) && username.toLowerCase() !== "default-trial" &&
+          !/^EAM[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$/i.test(username) &&
+          !/^EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/i.test(username));
+      const uniqueCandidateNames = [...new Set(candidateNames)];
+      const existingByUsername = new Map();
+      if (uniqueCandidateNames.length > 0) {
+        const existingResponse = await supabaseRequest(env,
+          "/rest/v1/legacy_vouchers?select=username_normalized,used_seconds,status&router_id=eq." +
+          encodeURIComponent(routerId) + "&username_normalized=in.(" +
+          uniqueCandidateNames.map(encodeURIComponent).join(",") + ")");
+        if (!existingResponse.ok) return fail("legacy_voucher_existing_lookup_failed", 502);
+        for (const existing of await existingResponse.json()) {
+          existingByUsername.set(String(existing.username_normalized).toUpperCase(), existing);
+        }
+      }
       for (const item of records) {
         const username = typeof item.username === "string" ? item.username.trim() : "";
         const password = typeof item.password === "string" ? item.password : "";
@@ -1490,9 +1509,7 @@ export default {
         seen.add(normalized);
         const pkg = packages.find(p => Number(p.price_tzs) === amount && Number(p.included_seconds) === included && p.time_mode === "uptime");
         if (!pkg) return fail("legacy_voucher_package_not_found", 422);
-        const existingResponse = await supabaseRequest(env, "/rest/v1/legacy_vouchers?select=used_seconds,status,password_salt,password_hash&router_id=eq." + encodeURIComponent(routerId) + "&username_normalized=eq." + encodeURIComponent(normalized) + "&limit=1");
-        if (!existingResponse.ok) return fail("legacy_voucher_existing_lookup_failed", 502);
-        const existing = (await existingResponse.json())[0] || null;
+        const existing = existingByUsername.get(normalized) || null;
         // RouterOS uptime is cumulative. Never allow a later snapshot to reduce stored usage
         // or revive a voucher that MUHIBU has already marked terminal.
         const totalUsed = Math.min(included, Math.max(Number(existing?.used_seconds || 0), used + activeSeconds));
