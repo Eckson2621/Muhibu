@@ -1739,7 +1739,7 @@ export default {
           password: generated[index].code,
           time_mode: pkg.time_mode,
           included_seconds: pkg.included_seconds || null,
-          validity_seconds: pkg.validity_seconds || null
+          validity_seconds: pkg.validity_seconds == null ? null : Number(pkg.validity_seconds)
         }
       }));
       const queued = await supabaseRequest(env, "/rest/v1/router_commands", {
