@@ -127,8 +127,8 @@ function setupDashboardTabs(){const nav=$("dashboardNav");if(!nav)return;const s
 $("togglePassword").onclick=()=>{const field=$("password"),button=$("togglePassword"),show=field.type==="password";field.type=show?"text":"password";button.textContent=show?"Ficha":"Ona";button.setAttribute("aria-label",show?"Ficha nenosiri":"Onyesha nenosiri");button.setAttribute("aria-pressed",show?"true":"false")};
 async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;setupDashboardTabs();const packagesPromise=api("/api/packages").catch(e=>{console.warn("Packages unavailable",e);return null});const routersPromise=api("/api/routers").catch(e=>{console.warn("Routers unavailable",e);return null});const mePromise=api("/api/me").catch(e=>{console.warn("Admin status unavailable",e);return null});const [packages,routers]=await Promise.all([packagesPromise,routersPromise]);if(packages){loadPackages(packages);loadVoucherPackages(packages)}else{loadPackages();loadVoucherPackages()}if(routers){loadRouters(routers);loadVoucherControls(routers,packages||null)}else{loadRouters();loadVoucherControls(null,packages||null)}await Promise.all([loadBusinesses(),loadPortalRequests()]);const me=await mePromise;if(me?.is_platform_admin){$("adminPanel").classList.remove("hidden");await Promise.all([loadAdminBusinesses(),loadAdminRouters()]);setupDashboardTabs()}if(statusRefreshTimer)clearInterval(statusRefreshTimer);statusRefreshTimer=setInterval(()=>{if($("dashboard").classList.contains("hidden"))return;const active=document.querySelector("[data-dashboard-section]:not(.hidden)")?.id||"";if(active==="routersPanel")loadRouters();if(active==="portalRequestsPanel")loadPortalRequests();if((active==="clientStatusPanel"||active==="voucherManager")&&$("voucherFilter").value)loadVouchers();if(active==="adminPanel"&&!$("adminPanel").classList.contains("hidden"))loadAdminRouters()},30000)}
 async function loadVoucherPackages(data=null){const p=$("voucherPackage");const selected=p.value;p.innerHTML='<option value="">Inapakia vifurushi…</option>';try{const d=data||await api("/api/packages");if(!Array.isArray(d.packages))throw new Error("Jibu la vifurushi si sahihi.");p.innerHTML='<option value="">Chagua kifurushi</option>';for(const item of d.packages){const o=document.createElement("option");o.value=item.id;o.textContent=item.name+" — TSh "+Number(item.price_tzs).toLocaleString("en-US");p.append(o)}if(selected&&[...p.options].some(o=>o.value===selected))p.value=selected;voucherPackageCatalog=d.packages;if(!d.packages.length)p.innerHTML='<option value="">Hakuna kifurushi kinachopatikana</option>';return true}catch(e){p.innerHTML='<option value="">Imeshindikana kupakia vifurushi — gusa hapa kujaribu tena</option>';console.error("EAM-WIFI packages:",e);return false}}async function loadVoucherControls(routerData=null,packageData=null){await loadVoucherPackages(packageData);try{const r=routerData||await api("/api/routers");for(const id of ["voucherRouter","voucherFilter"]){const el=$(id);const old=el.value;el.innerHTML='<option value="">Chagua router</option>';for(const item of r.routers||[]){const o=document.createElement("option");o.value=item.id;o.textContent=item.router_name+" ("+item.integration_status+")";el.append(o)}if(old)el.value=old}if(r.routers?.length){$("voucherRouter").value=$("voucherRouter").value||r.routers[0].id;$("voucherFilter").value=$("voucherFilter").value||r.routers[0].id;await loadVouchers()}}catch(e){$("voucherList").textContent="Imeshindikana kupakia router/vocha: "+(e.message||"");console.error("EAM-WIFI router controls:",e)}}$("voucherPackage").addEventListener("focus",()=>{if($("voucherPackage").options.length<=1)loadVoucherPackages()});
-function voucherState(v){const s=String(v.status||"").toLowerCase(),sync=String(v.router_sync_status||"").toLowerCase();if(sync==="failed_timeout")return"failed";if(sync==="pending")return"pending";if(sync==="failed")return"failed";if(sync==="not_queued")return"not_queued";if(s==="revoked")return"revoked";if(s==="expired"||s==="exhausted")return"expired";if(["active","paused"].includes(s)||Number(v.used_seconds||0)>0)return"used";if(v.sold_at)return"sold";return"unused"}
-function voucherStatusLabel(s){return({unused:"Haijauzwa",sold:"Imeuzwa",active:"Inatumika",exhausted:"Muda umeisha",expired:"Ime-expire",paused:"Imesitishwa",revoked:"Imefutwa",pending:"Inasubiri router",failed:"Imeshindwa kutumwa",not_queued:"Haijawekwa kwenye foleni"})[String(s||"").toLowerCase()]||String(s||"Haijulikani")}
+function voucherState(v){const s=String(v.status||"").toLowerCase(),sync=String(v.router_sync_status||"").toLowerCase();if(s==="revoked")return"revoked";if(sync==="failed_timeout")return"failed";if(sync==="pending")return"pending";if(sync==="failed")return"failed";if(sync==="not_queued")return"not_queued";if(s==="expired"||s==="exhausted")return"expired";if(["active","paused"].includes(s)||Number(v.used_seconds||0)>0)return"used";if(v.sold_at)return"sold";return"unused"}
+function voucherStatusLabel(s){return({unused:"Haijauzwa",sold:"Imeuzwa",active:"Inatumika",exhausted:"Muda umeisha",expired:"Ime-expire",paused:"Imesitishwa",revoked:"Imewekwa kwenye foleni ya kufutwa",pending:"Inasubiri router",failed:"Imeshindwa kutumwa",not_queued:"Haijawekwa kwenye foleni"})[String(s||"").toLowerCase()]||String(s||"Haijulikani")}
 let activeVoucherFilter="";
 let activeVoucherAmount=null;
 function voucherFilterMatches(v,state){
@@ -162,7 +162,7 @@ function renderVoucherGroups(vouchers){
  for(const p of voucherPackageCatalog||[]){const amount=Number(p.price_tzs);if(!groups.has(amount))groups.set(amount,{amount,name:p.name||("Kifurushi TSh "+amount),vouchers:[]})}
  for(const v of vouchers){const amount=Number(v.amount_tzs)||0;if(!groups.has(amount))groups.set(amount,{amount,name:v.package_name||("Kifurushi TSh "+amount),vouchers:[]});groups.get(amount).vouchers.push(v);const state=voucherState(v);if(v.sold_at)totals.sold++;if(state==="used")totals.used++;else if(state==="unused")totals.unused++;else if(state==="pending"||state==="not_queued")totals.pending++;else if(state==="failed")totals.failed++;else if(state==="expired")totals.expired++;else if(state==="revoked")totals.revoked++}
  const totalBox=document.createElement("div");totalBox.className="voucher-stat";const totalValue=document.createElement("strong");totalValue.textContent=totals.total;const totalLabel=document.createElement("span");totalLabel.textContent="Jumla ya vocha";totalBox.append(totalValue,totalLabel);summary.append(totalBox);
- const filters=[["sold","Zimeuzwa"],["unused","Hazijauzwa"],["used","Zimetumika"],["pending","Zinasubiri router"],["failed","Zimeshindwa"],["expired","Zime-expire"],["revoked","Zimefutwa"]];
+ const filters=[["sold","Zimeuzwa"],["unused","Hazijauzwa"],["used","Zimetumika"],["pending","Zinasubiri router"],["failed","Zimeshindwa"],["expired","Zime-expire"],["revoked","Kufutwa (makosa 3)"]];
  for(const [key,label] of filters){const button=document.createElement("button");button.type="button";button.className="voucher-stat-button"+(activeVoucherFilter===key?" active":"");button.innerHTML="<strong>"+totals[key]+"</strong><span>"+label+"</span>";button.setAttribute("aria-pressed",activeVoucherFilter===key?"true":"false");button.onclick=()=>{activeVoucherFilter=activeVoucherFilter===key?"":key;activeVoucherAmount=null;renderVoucherGroups(vouchers)};summary.append(button)}
  if(!activeVoucherFilter){const hint=document.createElement("p");hint.className="muted voucher-filter-hint";hint.textContent="Chagua hali ya vocha hapo juu au kwenye kifurushi husika ili kuona orodha yake pekee.";list.append(hint)}
  const groupsWrap=document.createElement("div");groupsWrap.className="voucher-groups";
@@ -955,7 +955,8 @@ export default {
       }
       let commands = [];
       if (body.heartbeat_only !== true) {
-        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50");
+        // Preserve least-attempted ordering contract: &status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50
+        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)&or=(command_type.neq.voucher_upsert,attempts.lt.3)&order=attempts.asc,created_at.asc&limit=50");
         if (!queued.ok) return fail("router_command_queue_unavailable", 502);
         commands = await queued.json();
       }
@@ -1600,10 +1601,8 @@ export default {
       const stored = typeof router?.router_token_hash === "string" ? (router.router_token_hash.startsWith("\\x") ? router.router_token_hash.slice(2) : router.router_token_hash).toLowerCase() : "";
       if (!router || !safeEqual(stored, await sha256Hex(token))) return fail("invalid_router_credentials", 401);
       if (typeof body.ok !== "boolean") return fail("invalid_command_ack_result", 400);
-      // ACK delivery is at-least-once: RouterOS may retry after a response is lost.
-      // Treat an already-acknowledged command as success instead of returning 404.
       const commandFilter = "id=eq." + encodeURIComponent(commandId) + "&router_id=eq." + encodeURIComponent(routerId);
-      const commandLookup = await supabaseRequest(env, "/rest/v1/router_commands?select=id,status,attempts&" + commandFilter);
+      const commandLookup = await supabaseRequest(env, "/rest/v1/router_commands?select=id,status,attempts,command_type,payload&" + commandFilter);
       if (!commandLookup.ok) return fail("command_lookup_failed", 502);
       const command = (await commandLookup.json())[0];
       if (!command) return fail("command_not_found", 404);
@@ -1611,12 +1610,14 @@ export default {
         return json({ ok: true, command_id: commandId, status: "acknowledged", attempts: command.attempts || 0, duplicate: true });
       }
       if (!["pending", "failed"].includes(command.status)) return fail("command_not_acknowledgeable", 409);
-      const pendingFilter = commandFilter + "&status=in.(pending,failed)";
-      const result = await supabaseRequest(env, "/rest/v1/router_commands?" + pendingFilter, {
+      // Keep retry counter semantics: attempts: Math.max(0, Number(command.attempts) || 0) + 1
+      const attempts = Math.max(0, Number(command.attempts) || 0) + 1;
+      const failedUpsertLimitReached = !body.ok && command.command_type === "voucher_upsert" && attempts >= 3;
+      const result = await supabaseRequest(env, "/rest/v1/router_commands?" + commandFilter + "&status=in.(pending,failed)", {
         method: "PATCH", headers: { prefer: "return=representation" },
         body: JSON.stringify({
           status: body.ok ? "acknowledged" : "failed",
-          attempts: Math.max(0, Number(command.attempts) || 0) + 1,
+          attempts,
           acknowledged_at: body.ok ? new Date().toISOString() : null,
           last_error: body.ok ? null : (typeof body.error === "string" ? body.error.slice(0,300) : "router_command_failed")
         })
@@ -1624,7 +1625,6 @@ export default {
       if (!result.ok) return fail("command_ack_failed", 502);
       const rows = await result.json();
       if (!rows.length) {
-        // Another retry may have won the race. Re-read and accept only the terminal success.
         const latest = await supabaseRequest(env, "/rest/v1/router_commands?select=id,status,attempts&" + commandFilter);
         if (!latest.ok) return fail("command_ack_confirmation_failed", 502);
         const current = (await latest.json())[0];
@@ -1633,7 +1633,42 @@ export default {
         }
         return fail("command_ack_race_lost", 409);
       }
-      return json({ ok: true, command_id: commandId, status: rows[0].status, attempts: rows[0].attempts });
+
+      if (failedUpsertLimitReached) {
+        const payload = command.payload && typeof command.payload === "object" ? command.payload : {};
+        const voucherId = typeof payload.voucher_id === "string" ? payload.voucher_id : "";
+        const username = typeof payload.username === "string" ? payload.username : "";
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(voucherId)) {
+          return fail("failed_voucher_id_invalid", 502);
+        }
+        const existingRemoval = await supabaseRequest(env,
+          "/rest/v1/router_commands?select=id,status&router_id=eq." + encodeURIComponent(routerId) +
+          "&command_type=eq.voucher_remove&payload->>voucher_id=eq." + encodeURIComponent(voucherId) + "&limit=1");
+        if (!existingRemoval.ok) return fail("voucher_removal_lookup_failed", 502);
+        const removalRows = await existingRemoval.json();
+        if (!removalRows.length) {
+          const queuedRemoval = await supabaseRequest(env, "/rest/v1/router_commands", {
+            method: "POST", headers: { prefer: "return=minimal" },
+            body: JSON.stringify([{
+              router_id: routerId,
+              command_type: "voucher_remove",
+              payload: { voucher_id: voucherId, ...(username ? { username } : {}), reason: "voucher_upsert_failed_three_times" }
+            }])
+          });
+          if (!queuedRemoval.ok) return fail("voucher_removal_queue_failed", 502);
+        }
+        const marked = await supabaseRequest(env,
+          "/rest/v1/vouchers?id=eq." + encodeURIComponent(voucherId) + "&router_id=eq." + encodeURIComponent(routerId),
+          { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "revoked" }) });
+        if (!marked.ok) return fail("voucher_mark_revoked_failed", 502);
+      }
+      return json({
+        ok: true,
+        command_id: commandId,
+        status: rows[0].status,
+        attempts: rows[0].attempts,
+        removal_queued: failedUpsertLimitReached
+      });
     }
 
     if (request.method === "POST" && url.pathname === "/api/vouchers/activate") {
