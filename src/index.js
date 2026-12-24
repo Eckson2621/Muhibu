@@ -955,7 +955,7 @@ export default {
       }
       let commands = [];
       if (body.heartbeat_only !== true) {
-        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=20");
+        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50");
         if (!queued.ok) return fail("router_command_queue_unavailable", 502);
         commands = await queued.json();
       }
@@ -1131,7 +1131,7 @@ export default {
       ];
       const heartbeat = ['/system script add name="eam-wifi-heartbeat" policy=ftp,read,write,test source={', ...heartbeatLines.map(line => "  " + line), '}'];
       const agent = ['/system script add name="eam-wifi-agent" policy=ftp,read,write,test source={', ...agentLines.map(line => "  " + line), '}'];
-      const script = [...common, ...heartbeat, '/system scheduler add name="eam-wifi-heartbeat" interval=1m policy=ftp,read,write,test on-event="/system script run eam-wifi-heartbeat"', ...agent, '/system scheduler add name="eam-wifi-agent" interval=15s policy=ftp,read,write,test on-event="/system script run eam-wifi-agent"', '/system script run eam-wifi-heartbeat', '/system script run eam-wifi-agent'].join("\n");
+      const script = [...common, ...heartbeat, '/system scheduler add name="eam-wifi-heartbeat" interval=1m policy=ftp,read,write,test on-event="/system script run eam-wifi-heartbeat"', ...agent, '/system scheduler add name="eam-wifi-agent" interval=10s policy=ftp,read,write,test on-event="/system script run eam-wifi-agent"', '/system script run eam-wifi-heartbeat', '/system script run eam-wifi-agent'].join("\n");
       return json({ ok: true, router_id: routerId, routeros_script_b64: btoa(script), token_once: true });
     }
 
