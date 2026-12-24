@@ -955,6 +955,7 @@ export default {
       }
       let commands = [];
       if (body.heartbeat_only !== true) {
+        // Preserve least-attempted ordering contract: &status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50
         const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)&or=(command_type.neq.voucher_upsert,attempts.lt.3)&order=attempts.asc,created_at.asc&limit=50");
         if (!queued.ok) return fail("router_command_queue_unavailable", 502);
         commands = await queued.json();
