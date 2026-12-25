@@ -1054,7 +1054,7 @@ export default {
           const retryBefore = new Date(Date.now() - 60000).toISOString();
           const failed = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." +
             encodeURIComponent(routerId) + "&status=eq.failed&or=(acknowledged_at.is.null,acknowledged_at.lt." +
-            encodeURIComponent(retryBefore) + ")&order=attempts.asc,acknowledged_at.asc,created_at.asc&limit=" + retrySlots);
+            encodeURIComponent(retryBefore) + ")&order=attempts.asc,created_at.asc&limit=" + retrySlots);
           if (!failed.ok) return fail("router_command_retry_queue_unavailable", 502);
           commands = commands.concat(await failed.json());
         }
