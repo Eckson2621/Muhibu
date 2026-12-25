@@ -135,6 +135,7 @@ function voucherFilterMatches(v,state){
  const actual=voucherState(v);
  if(state==="sold")return Boolean(v.sold_at);
  if(state==="pending")return actual==="pending"||actual==="not_queued";
+ if(state==="history")return Boolean(v.has_session_history);
  return actual===state;
 }
 function makeVoucherCard(v){
@@ -158,18 +159,18 @@ function makeVoucherCard(v){
 }
 function renderVoucherGroups(vouchers){
  const summary=$("voucherSummary"),list=$("voucherList");summary.innerHTML="";list.innerHTML="";
- const totals={total:vouchers.length,used:0,sold:0,unused:0,pending:0,failed:0,expired:0,revoked:0},groups=new Map();
+ const totals={total:vouchers.length,used:0,sold:0,unused:0,pending:0,failed:0,expired:0,revoked:0,history:0},groups=new Map();
  for(const p of voucherPackageCatalog||[]){const amount=Number(p.price_tzs);if(!groups.has(amount))groups.set(amount,{amount,name:p.name||("Kifurushi TSh "+amount),vouchers:[]})}
- for(const v of vouchers){const amount=Number(v.amount_tzs)||0;if(!groups.has(amount))groups.set(amount,{amount,name:v.package_name||("Kifurushi TSh "+amount),vouchers:[]});groups.get(amount).vouchers.push(v);const state=voucherState(v);if(v.sold_at)totals.sold++;if(state==="used")totals.used++;else if(state==="unused")totals.unused++;else if(state==="pending"||state==="not_queued")totals.pending++;else if(state==="failed")totals.failed++;else if(state==="expired")totals.expired++;else if(state==="revoked")totals.revoked++}
+ for(const v of vouchers){const amount=Number(v.amount_tzs)||0;if(!groups.has(amount))groups.set(amount,{amount,name:v.package_name||("Kifurushi TSh "+amount),vouchers:[]});groups.get(amount).vouchers.push(v);const state=voucherState(v);if(v.sold_at)totals.sold++;if(v.has_session_history)totals.history++;if(state==="used")totals.used++;else if(state==="unused")totals.unused++;else if(state==="pending"||state==="not_queued")totals.pending++;else if(state==="failed")totals.failed++;else if(state==="expired")totals.expired++;else if(state==="revoked")totals.revoked++}
  const totalBox=document.createElement("div");totalBox.className="voucher-stat";const totalValue=document.createElement("strong");totalValue.textContent=totals.total;const totalLabel=document.createElement("span");totalLabel.textContent="Jumla ya vocha";totalBox.append(totalValue,totalLabel);summary.append(totalBox);
- const filters=[["sold","Zimeuzwa"],["unused","Hazijauzwa"],["used","Zimetumika"],["pending","Zinasubiri router"],["failed","Zimeshindwa"],["expired","Zime-expire"],["revoked","Kufutwa (makosa 3)"]];
+ const filters=[["sold","Zimeuzwa"],["history","Zenye historia ya kuunganishwa"],["unused","Hazijauzwa"],["used","Zimetumika"],["pending","Zinasubiri router"],["failed","Zimeshindwa"],["expired","Zime-expire"],["revoked","Kufutwa (makosa 3)"]];
  for(const [key,label] of filters){const button=document.createElement("button");button.type="button";button.className="voucher-stat-button"+(activeVoucherFilter===key?" active":"");button.innerHTML="<strong>"+totals[key]+"</strong><span>"+label+"</span>";button.setAttribute("aria-pressed",activeVoucherFilter===key?"true":"false");button.onclick=()=>{activeVoucherFilter=activeVoucherFilter===key?"":key;activeVoucherAmount=null;renderVoucherGroups(vouchers)};summary.append(button)}
  if(!activeVoucherFilter){const hint=document.createElement("p");hint.className="muted voucher-filter-hint";hint.textContent="Chagua hali ya vocha hapo juu au kwenye kifurushi husika ili kuona orodha yake pekee.";list.append(hint)}
  const groupsWrap=document.createElement("div");groupsWrap.className="voucher-groups";
  for(const group of [...groups.values()].sort((a,b)=>a.amount-b.amount)){
   if(activeVoucherAmount!==null&&group.amount!==activeVoucherAmount)continue;
-  const counts={total:group.vouchers.length,used:0,sold:0,unused:0,pending:0,failed:0,expired:0,revoked:0};
-  for(const v of group.vouchers){const state=voucherState(v);if(v.sold_at)counts.sold++;if(state==="used")counts.used++;else if(state==="unused")counts.unused++;else if(state==="pending"||state==="not_queued")counts.pending++;else if(state==="failed")counts.failed++;else if(state==="expired")counts.expired++;else if(state==="revoked")counts.revoked++}
+  const counts={total:group.vouchers.length,used:0,sold:0,unused:0,pending:0,failed:0,expired:0,revoked:0,history:0};
+  for(const v of group.vouchers){const state=voucherState(v);if(v.sold_at)counts.sold++;if(v.has_session_history)counts.history++;if(state==="used")counts.used++;else if(state==="unused")counts.unused++;else if(state==="pending"||state==="not_queued")counts.pending++;else if(state==="failed")counts.failed++;else if(state==="expired")counts.expired++;else if(state==="revoked")counts.revoked++}
   const section=document.createElement("section");section.className="voucher-group";
   const head=document.createElement("div");head.className="voucher-group-head";
   const titleWrap=document.createElement("div");const title=document.createElement("h3");title.textContent=group.name;const price=document.createElement("div");price.className="price";price.textContent="TSh "+group.amount.toLocaleString("en-US");titleWrap.append(title,price);head.append(titleWrap);
@@ -1841,7 +1842,8 @@ export default {
       if (!sessionUsageResponse.ok) return fail("voucher_usage_unavailable", 502);
       const sessionUsageByVoucher = new Map();
       for (const session of await sessionUsageResponse.json()) {
-        const current = sessionUsageByVoucher.get(session.voucher_id) || { used_seconds: 0, active_session_uptime_seconds: 0 };
+        const current = sessionUsageByVoucher.get(session.voucher_id) || { used_seconds: 0, active_session_uptime_seconds: 0, session_count: 0 };
+        current.session_count++;
         const used = Math.max(0, Number(session.used_seconds || 0));
         current.used_seconds += used;
         if (session.status === "active") current.active_session_uptime_seconds += used;
@@ -1879,12 +1881,14 @@ export default {
         const failedAt = command?.acknowledged_at || command?.created_at;
         const failedForMs = commandStatus === "failed" && failedAt ? Date.now() - new Date(failedAt).getTime() : 0;
         const syncStatus = commandStatus === "acknowledged" ? "synced" : (commandStatus === "failed" && failedForMs >= 120000 ? "failed_timeout" : (commandStatus || "not_queued"));
-        const usage = sessionUsageByVoucher.get(v.id) || { used_seconds: 0, active_session_uptime_seconds: 0 };
+        const usage = sessionUsageByVoucher.get(v.id) || { used_seconds: 0, active_session_uptime_seconds: 0, session_count: 0 };
         return {
           ...v,
           router_username: v.router_username || v.voucher_code,
           used_seconds: Math.max(Number(v.used_seconds || 0), usage.used_seconds),
           active_session_uptime_seconds: usage.active_session_uptime_seconds || Number(v.active_session_uptime_seconds || 0),
+          has_session_history: usage.session_count > 0,
+          session_history_count: usage.session_count,
           voucher_type: "new",
           router_sync_status: syncStatus,
           package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name
