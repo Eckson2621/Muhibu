@@ -134,3 +134,5 @@ assert.ok(commandAgent.includes('remove [find name="eam-wifi-agent"]') && comman
 
 assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("Date.now() - 60000"), "Worker must persist router voucher confirmations and back off failed command retries");
 assert.ok(worker.includes("Hali ya wateja haijathibitishwa"), "Customer active-sync status must not be confused with voucher delivery status");
+assert.ok(worker.includes('[online.length,"Wateja ONLINE"]') && worker.includes('[offline.length,"Wateja OFFLINE"]'), "Customer dashboard summary must show verified online and offline counts separately");
+assert.ok(worker.includes('["HAIJATHIBISHWA","Hali ya sasa"]') && worker.includes("activeSync.age_seconds%60"), "Stale active-session snapshots must show unverified state and sync age instead of a false online count");
