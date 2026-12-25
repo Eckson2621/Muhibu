@@ -127,13 +127,14 @@ function setupDashboardTabs(){const nav=$("dashboardNav");if(!nav)return;const s
 $("togglePassword").onclick=()=>{const field=$("password"),button=$("togglePassword"),show=field.type==="password";field.type=show?"text":"password";button.textContent=show?"Ficha":"Ona";button.setAttribute("aria-label",show?"Ficha nenosiri":"Onyesha nenosiri");button.setAttribute("aria-pressed",show?"true":"false")};
 async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;setupDashboardTabs();const packagesPromise=api("/api/packages").catch(e=>{console.warn("Packages unavailable",e);return null});const routersPromise=api("/api/routers").catch(e=>{console.warn("Routers unavailable",e);return null});const mePromise=api("/api/me").catch(e=>{console.warn("Admin status unavailable",e);return null});const [packages,routers]=await Promise.all([packagesPromise,routersPromise]);if(packages){loadPackages(packages);loadVoucherPackages(packages)}else{loadPackages();loadVoucherPackages()}if(routers){loadRouters(routers);loadVoucherControls(routers,packages||null)}else{loadRouters();loadVoucherControls(null,packages||null)}await Promise.all([loadBusinesses(),loadPortalRequests()]);const me=await mePromise;if(me?.is_platform_admin){$("adminPanel").classList.remove("hidden");await Promise.all([loadAdminBusinesses(),loadAdminRouters()]);setupDashboardTabs()}if(statusRefreshTimer)clearInterval(statusRefreshTimer);statusRefreshTimer=setInterval(()=>{if($("dashboard").classList.contains("hidden"))return;const active=document.querySelector("[data-dashboard-section]:not(.hidden)")?.id||"";if(active==="routersPanel")loadRouters();if(active==="portalRequestsPanel")loadPortalRequests();if((active==="clientStatusPanel"||active==="voucherManager")&&$("voucherFilter").value)loadVouchers();if(active==="adminPanel"&&!$("adminPanel").classList.contains("hidden"))loadAdminRouters()},30000)}
 async function loadVoucherPackages(data=null){const p=$("voucherPackage");const selected=p.value;p.innerHTML='<option value="">Inapakia vifurushi…</option>';try{const d=data||await api("/api/packages");if(!Array.isArray(d.packages))throw new Error("Jibu la vifurushi si sahihi.");p.innerHTML='<option value="">Chagua kifurushi</option>';for(const item of d.packages){const o=document.createElement("option");o.value=item.id;o.textContent=item.name+" — TSh "+Number(item.price_tzs).toLocaleString("en-US");p.append(o)}if(selected&&[...p.options].some(o=>o.value===selected))p.value=selected;voucherPackageCatalog=d.packages;if(!d.packages.length)p.innerHTML='<option value="">Hakuna kifurushi kinachopatikana</option>';return true}catch(e){p.innerHTML='<option value="">Imeshindikana kupakia vifurushi — gusa hapa kujaribu tena</option>';console.error("EAM-WIFI packages:",e);return false}}async function loadVoucherControls(routerData=null,packageData=null){await loadVoucherPackages(packageData);try{const r=routerData||await api("/api/routers");for(const id of ["voucherRouter","voucherFilter"]){const el=$(id);const old=el.value;el.innerHTML='<option value="">Chagua router</option>';for(const item of r.routers||[]){const o=document.createElement("option");o.value=item.id;o.textContent=item.router_name+" ("+item.integration_status+")";el.append(o)}if(old)el.value=old}if(r.routers?.length){$("voucherRouter").value=$("voucherRouter").value||r.routers[0].id;$("voucherFilter").value=$("voucherFilter").value||r.routers[0].id;await loadVouchers()}}catch(e){$("voucherList").textContent="Imeshindikana kupakia router/vocha: "+(e.message||"");console.error("EAM-WIFI router controls:",e)}}$("voucherPackage").addEventListener("focus",()=>{if($("voucherPackage").options.length<=1)loadVoucherPackages()});
-function voucherState(v){const s=String(v.status||"").toLowerCase(),sync=String(v.router_sync_status||"").toLowerCase();if(s==="revoked")return"revoked";if(sync==="failed_timeout")return"failed";if(sync==="pending")return"pending";if(sync==="failed")return"failed";if(sync==="not_queued")return"not_queued";if(s==="expired"||s==="exhausted")return"expired";if(["active","paused"].includes(s)||Number(v.used_seconds||0)>0)return"used";if(v.sold_at)return"sold";return"unused"}
+function voucherWasSold(v){return Boolean(v.sold_at||v.has_usage_session)}
+function voucherState(v){const s=String(v.status||"").toLowerCase(),sync=String(v.router_sync_status||"").toLowerCase();if(s==="revoked")return"revoked";if(sync==="failed_timeout")return"failed";if(sync==="pending")return"pending";if(sync==="failed")return"failed";if(sync==="not_queued")return"not_queued";if(s==="expired"||s==="exhausted")return"expired";if(["active","paused"].includes(s)||Number(v.used_seconds||0)>0)return"used";if(voucherWasSold(v))return"sold";return"unused"}
 function voucherStatusLabel(s){return({unused:"Haijauzwa",sold:"Imeuzwa",active:"Inatumika",exhausted:"Muda umeisha",expired:"Ime-expire",paused:"Imesitishwa",revoked:"Imewekwa kwenye foleni ya kufutwa",pending:"Inasubiri router",failed:"Imeshindwa kutumwa",not_queued:"Haijawekwa kwenye foleni"})[String(s||"").toLowerCase()]||String(s||"Haijulikani")}
 let activeVoucherFilter="";
 let activeVoucherAmount=null;
 function voucherFilterMatches(v,state){
  const actual=voucherState(v);
- if(state==="sold")return Boolean(v.sold_at);
+ if(state==="sold")return voucherWasSold(v);
  if(state==="pending")return actual==="pending"||actual==="not_queued";
  return actual===state;
 }
@@ -160,7 +161,7 @@ function renderVoucherGroups(vouchers){
  const summary=$("voucherSummary"),list=$("voucherList");summary.innerHTML="";list.innerHTML="";
  const totals={total:vouchers.length,used:0,sold:0,unused:0,pending:0,failed:0,expired:0,revoked:0},groups=new Map();
  for(const p of voucherPackageCatalog||[]){const amount=Number(p.price_tzs);if(!groups.has(amount))groups.set(amount,{amount,name:p.name||("Kifurushi TSh "+amount),vouchers:[]})}
- for(const v of vouchers){const amount=Number(v.amount_tzs)||0;if(!groups.has(amount))groups.set(amount,{amount,name:v.package_name||("Kifurushi TSh "+amount),vouchers:[]});groups.get(amount).vouchers.push(v);const state=voucherState(v);if(v.sold_at)totals.sold++;if(state==="used")totals.used++;else if(state==="unused")totals.unused++;else if(state==="pending"||state==="not_queued")totals.pending++;else if(state==="failed")totals.failed++;else if(state==="expired")totals.expired++;else if(state==="revoked")totals.revoked++}
+ for(const v of vouchers){const amount=Number(v.amount_tzs)||0;if(!groups.has(amount))groups.set(amount,{amount,name:v.package_name||("Kifurushi TSh "+amount),vouchers:[]});groups.get(amount).vouchers.push(v);const state=voucherState(v);if(voucherWasSold(v))totals.sold++;if(state==="used")totals.used++;else if(state==="unused")totals.unused++;else if(state==="pending"||state==="not_queued")totals.pending++;else if(state==="failed")totals.failed++;else if(state==="expired")totals.expired++;else if(state==="revoked")totals.revoked++}
  const totalBox=document.createElement("div");totalBox.className="voucher-stat";const totalValue=document.createElement("strong");totalValue.textContent=totals.total;const totalLabel=document.createElement("span");totalLabel.textContent="Jumla ya vocha";totalBox.append(totalValue,totalLabel);summary.append(totalBox);
  const filters=[["sold","Zimeuzwa"],["unused","Hazijauzwa"],["used","Zimetumika"],["pending","Zinasubiri router"],["failed","Zimeshindwa"],["expired","Zime-expire"],["revoked","Kufutwa (makosa 3)"]];
  for(const [key,label] of filters){const button=document.createElement("button");button.type="button";button.className="voucher-stat-button"+(activeVoucherFilter===key?" active":"");button.innerHTML="<strong>"+totals[key]+"</strong><span>"+label+"</span>";button.setAttribute("aria-pressed",activeVoucherFilter===key?"true":"false");button.onclick=()=>{activeVoucherFilter=activeVoucherFilter===key?"":key;activeVoucherAmount=null;renderVoucherGroups(vouchers)};summary.append(button)}
@@ -169,7 +170,7 @@ function renderVoucherGroups(vouchers){
  for(const group of [...groups.values()].sort((a,b)=>a.amount-b.amount)){
   if(activeVoucherAmount!==null&&group.amount!==activeVoucherAmount)continue;
   const counts={total:group.vouchers.length,used:0,sold:0,unused:0,pending:0,failed:0,expired:0,revoked:0};
-  for(const v of group.vouchers){const state=voucherState(v);if(v.sold_at)counts.sold++;if(state==="used")counts.used++;else if(state==="unused")counts.unused++;else if(state==="pending"||state==="not_queued")counts.pending++;else if(state==="failed")counts.failed++;else if(state==="expired")counts.expired++;else if(state==="revoked")counts.revoked++}
+  for(const v of group.vouchers){const state=voucherState(v);if(voucherWasSold(v))counts.sold++;if(state==="used")counts.used++;else if(state==="unused")counts.unused++;else if(state==="pending"||state==="not_queued")counts.pending++;else if(state==="failed")counts.failed++;else if(state==="expired")counts.expired++;else if(state==="revoked")counts.revoked++}
   const section=document.createElement("section");section.className="voucher-group";
   const head=document.createElement("div");head.className="voucher-group-head";
   const titleWrap=document.createElement("div");const title=document.createElement("h3");title.textContent=group.name;const price=document.createElement("div");price.className="price";price.textContent="TSh "+group.amount.toLocaleString("en-US");titleWrap.append(title,price);head.append(titleWrap);
@@ -358,9 +359,9 @@ function renderAnalyticsGraph(vouchers){
  for(const v of Array.isArray(vouchers)?vouchers:[]){
   const status=String(v.status||"").toLowerCase();
   const usedSeconds=Math.max(0,Number(v.used_seconds)||0)+Math.max(0,Number(v.active_session_uptime_seconds)||0);
-  const isUsed=Boolean(v.sold_at)||Boolean(v.activated_at)||usedSeconds>0||["active","exhausted","expired"].includes(status);
+  const isUsed=Boolean(v.sold_at)||Boolean(v.has_usage_session)||Boolean(v.activated_at)||usedSeconds>0||["active","exhausted","expired"].includes(status);
   if(!isUsed||["unused","revoked","deleted"].includes(status))continue;
-  const stamp=v.sold_at||v.activated_at||v.source_snapshot_at||v.created_at;if(!stamp)continue;
+  const stamp=v.sold_at||v.activated_at||v.first_used_at||v.source_snapshot_at||v.created_at;if(!stamp)continue;
   const d=new Date(stamp);if(Number.isNaN(d.getTime()))continue;
   const bucket=byDay.get(keyOf(d));if(!bucket)continue;
   bucket.value+=Math.max(0,Number(v.amount_tzs)||0);bucket.count++;
@@ -1837,14 +1838,15 @@ export default {
       if (!ownedRouter) return fail("approved_router_not_found", 404);
       const response = await supabaseGetAllRows(env, "/rest/v1/vouchers?select=id,package_id,amount_tzs,time_mode,included_seconds,validity_seconds,status,sold_at,code_hint,voucher_code,router_username,used_seconds,active_session_uptime_seconds,is_currently_active,activated_at,last_router_sync_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc");
       if (!response.ok) return fail("voucher_list_unavailable", 502);
-      const sessionUsageResponse = await supabaseGetAllRows(env, "/rest/v1/voucher_sessions?select=voucher_id,used_seconds,status&router_id=eq." + encodeURIComponent(routerId));
+      const sessionUsageResponse = await supabaseGetAllRows(env, "/rest/v1/voucher_sessions?select=voucher_id,used_seconds,status,connected_at&router_id=eq." + encodeURIComponent(routerId));
       if (!sessionUsageResponse.ok) return fail("voucher_usage_unavailable", 502);
       const sessionUsageByVoucher = new Map();
       for (const session of await sessionUsageResponse.json()) {
-        const current = sessionUsageByVoucher.get(session.voucher_id) || { used_seconds: 0, active_session_uptime_seconds: 0 };
+        const current = sessionUsageByVoucher.get(session.voucher_id) || { used_seconds: 0, active_session_uptime_seconds: 0, first_used_at: null };
         const used = Math.max(0, Number(session.used_seconds || 0));
         current.used_seconds += used;
         if (session.status === "active") current.active_session_uptime_seconds += used;
+        if (session.connected_at && (!current.first_used_at || new Date(session.connected_at) < new Date(current.first_used_at))) current.first_used_at = session.connected_at;
         sessionUsageByVoucher.set(session.voucher_id, current);
       }
       const legacyResponse = await supabaseGetAllRows(env, "/rest/v1/legacy_vouchers?select=id,package_id,username,amount_tzs,time_mode,included_seconds,used_seconds,status,is_currently_active,active_session_uptime_seconds,source_snapshot_at,created_at,voucher_packages(name)&router_id=eq." + encodeURIComponent(routerId) + "&order=created_at.desc");
@@ -1879,12 +1881,14 @@ export default {
         const failedAt = command?.acknowledged_at || command?.created_at;
         const failedForMs = commandStatus === "failed" && failedAt ? Date.now() - new Date(failedAt).getTime() : 0;
         const syncStatus = commandStatus === "acknowledged" ? "synced" : (commandStatus === "failed" && failedForMs >= 120000 ? "failed_timeout" : (commandStatus || "not_queued"));
-        const usage = sessionUsageByVoucher.get(v.id) || { used_seconds: 0, active_session_uptime_seconds: 0 };
+        const usage = sessionUsageByVoucher.get(v.id) || { used_seconds: 0, active_session_uptime_seconds: 0, first_used_at: null };
         return {
           ...v,
           router_username: v.router_username || v.voucher_code,
           used_seconds: Math.max(Number(v.used_seconds || 0), usage.used_seconds),
           active_session_uptime_seconds: usage.active_session_uptime_seconds || Number(v.active_session_uptime_seconds || 0),
+          has_usage_session: sessionUsageByVoucher.has(v.id),
+          first_used_at: usage.first_used_at,
           voucher_type: "new",
           router_sync_status: syncStatus,
           package_name: Array.isArray(v.voucher_packages) ? v.voucher_packages[0]?.name : v.voucher_packages?.name
