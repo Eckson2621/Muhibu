@@ -1250,7 +1250,7 @@ export default {
       // Router data continues to arrive through outbound HTTPS; no RouterOS admin ports are exposed.
       const routerFilter = "in.(" + routers.map(r => encodeURIComponent(r.id)).join(",") + ")";
       const [voucherMetricsResponse, activeMetricsResponse, commandMetricsResponse] = await Promise.all([
-        supabaseRequest(env, "/rest/v1/vouchers?select=router_id,amount_tzs,status,sold_at,activated_at,used_seconds&router_id=" + routerFilter + "&limit=50000"),
+        supabaseRequest(env, "/rest/v1/vouchers?select=router_id,amount_tzs,status,sold_at,activated_at,first_used_at,used_seconds,has_usage_session&router_id=" + routerFilter + "&limit=50000"),
         supabaseRequest(env, "/rest/v1/router_active_sessions?select=router_id,bytes_in,bytes_out,last_seen_at&router_id=" + routerFilter + "&limit=10000"),
         supabaseRequest(env, "/rest/v1/router_commands?select=router_id,status,attempts,created_at&router_id=" + routerFilter + "&status=in.(pending,failed)&limit=50000")
       ]);
@@ -1270,8 +1270,8 @@ export default {
         stats.voucher_value_tzs += amount;
         const status = String(voucher.status || "").toLowerCase();
         const isRevoked = status === "revoked";
-        const isSold = Boolean(voucher.sold_at || voucher.activated_at ||
-          Number(voucher.used_seconds || 0) > 0 || ["active", "exhausted"].includes(status));
+        const isSold = Boolean(voucher.sold_at || voucher.activated_at || voucher.first_used_at ||
+          voucher.has_usage_session || Number(voucher.used_seconds || 0) > 0 || ["active", "exhausted"].includes(status));
         if (isRevoked) {
           stats.revoked_voucher_count += 1;
         } else if (isSold) {
