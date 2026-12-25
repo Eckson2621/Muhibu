@@ -125,3 +125,9 @@ assert.ok(worker.includes("errorJson") && worker.includes("voucher_sync_metadata
 
 assert.ok(worker.includes("acknowledged_at: new Date().toISOString()"), "Failed command acknowledgements must record the last attempt time for retry backoff");
 assert.ok(worker.includes("router_command_retry_queue_unavailable"), "Retry queue query failures must be surfaced separately from new-command queue failures");
+
+assert.ok(routerScript.includes("eam-wifi-active-sync-v2") && routerScript.includes("[:jobname]"), "Active Hotspot sync must use a guarded non-overlapping v2 scheduler");
+assert.ok(routerScript.includes(":serialize value=$item to=json") && routerScript.includes("activeCount > 100"), "Active Hotspot sync must serialize JSON safely and refuse partial oversized snapshots");
+assert.ok(routerScript.includes("MUHIBU active sync v2 failed:") && routerScript.includes("check-certificate=yes"), "Active Hotspot sync must log the actual failure and require verified TLS");
+assert.ok(commandAgent.includes("eam-wifi-command-agent-v2") && commandAgent.includes("interval=30s"), "Router command agent installer must use one stable 30-second poller");
+assert.ok(commandAgent.includes('remove [find name="eam-wifi-agent"]') && commandAgent.includes('remove [find name="eam-wifi-command-agent"]'), "Router command agent installer must retire duplicate legacy pollers after installing v2");
