@@ -1249,12 +1249,15 @@ export default {
       // Read-only, owner-scoped rollups for the global multi-location dashboard.
       // Router data continues to arrive through outbound HTTPS; no RouterOS admin ports are exposed.
       const routerFilter = "in.(" + routers.map(r => encodeURIComponent(r.id)).join(",") + ")";
-      const [voucherMetricsResponse, activeMetricsResponse, commandMetricsResponse] = await Promise.all([
-        supabaseRequest(env, "/rest/v1/vouchers?select=router_id,amount_tzs,status,sold_at,activated_at,first_used_at,used_seconds,has_usage_session&router_id=" + routerFilter + "&limit=50000"),
+      const [voucherMetricsResponse, voucherSessionMetricsResponse, activeMetricsResponse, commandMetricsResponse] = await Promise.all([
+        supabaseRequest(env, "/rest/v1/vouchers?select=id,router_id,amount_tzs,status,sold_at,activated_at,used_seconds&router_id=" + routerFilter + "&limit=50000"),
+        supabaseRequest(env, "/rest/v1/voucher_sessions?select=voucher_id,router_id,connected_at,used_seconds&router_id=" + routerFilter + "&limit=50000"),
         supabaseRequest(env, "/rest/v1/router_active_sessions?select=router_id,bytes_in,bytes_out,last_seen_at&router_id=" + routerFilter + "&limit=10000"),
         supabaseRequest(env, "/rest/v1/router_commands?select=router_id,status,attempts,created_at&router_id=" + routerFilter + "&status=in.(pending,failed)&limit=50000")
       ]);
       const voucherMetricRows = voucherMetricsResponse.ok ? await voucherMetricsResponse.json() : [];
+      const voucherSessionMetricRows = voucherSessionMetricsResponse.ok ? await voucherSessionMetricsResponse.json() : [];
+      const vouchersWithSessionHistory = new Set(voucherSessionMetricRows.map(session => session.voucher_id).filter(Boolean));
       const activeMetricRows = activeMetricsResponse.ok ? await activeMetricsResponse.json() : [];
       const commandMetricRows = commandMetricsResponse.ok ? await commandMetricsResponse.json() : [];
       const statsByRouter = new Map(routers.map(r => [r.id, {
@@ -1270,8 +1273,8 @@ export default {
         stats.voucher_value_tzs += amount;
         const status = String(voucher.status || "").toLowerCase();
         const isRevoked = status === "revoked";
-        const isSold = Boolean(voucher.sold_at || voucher.activated_at || voucher.first_used_at ||
-          voucher.has_usage_session || Number(voucher.used_seconds || 0) > 0 || ["active", "exhausted"].includes(status));
+        const isSold = Boolean(voucher.sold_at || voucher.activated_at || vouchersWithSessionHistory.has(voucher.id) ||
+          Number(voucher.used_seconds || 0) > 0 || ["active", "exhausted"].includes(status));
         if (isRevoked) {
           stats.revoked_voucher_count += 1;
         } else if (isSold) {
