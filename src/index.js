@@ -1216,7 +1216,9 @@ export default {
         "    } do={ :set succeeded false; :log warning (\"MUHIBU command failed \" . $commandId . \": \" . $commandError) }",
         "    :local ackOk \"false\"",
         "    :if ($succeeded) do={ :set ackOk \"true\" }",
-        "    :local ackPayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"command_id\\\":\\\"\" . $commandId . \"\\\",\\\"ok\\\":\" . $ackOk . \"}\")",
+        "    :local errorJson \"null\"",
+        "    :if (!$succeeded) do={ :set errorJson [:serialize value=$commandError to=json] }",
+        "    :local ackPayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"command_id\\\":\\\"\" . $commandId . \"\\\",\\\"ok\\\":\" . $ackOk . \",\\\"error\\\":\" . $errorJson . \"}\")",
         "    :do { /tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/commands/ack\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$ackPayload check-certificate=yes keep-result=no } on-error={ :log warning \"MUHIBU command acknowledgement failed\" }",
         "  }",
         "} on-error={ :log warning \"MUHIBU agent poll failed\" }"
