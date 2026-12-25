@@ -4,10 +4,10 @@
 
 :local routerId "591a63da-3c86-4ec7-ad1d-404f91a7f587"
 
-/system scheduler remove [find name="eam-wifi-command-agent"]
-/system script remove [find name="eam-wifi-command-agent"]
+/system scheduler remove [find name="eam-wifi-command-agent-v2"]
+/system script remove [find name="eam-wifi-command-agent-v2"]
 
-/system script add name="eam-wifi-command-agent" policy=ftp,read,write,test source={
+/system script add name="eam-wifi-command-agent-v2" policy=ftp,read,write,test source={
   # Prevent overlapping runs (scheduler + manual run).
   :if ([/system script job print count-only as-value where script=[:jobname]] > 1) do={
     :log warning "EAM-WIFI agent: another run is already active"
@@ -201,5 +201,10 @@
   }
 }
 
-/system scheduler add name="eam-wifi-command-agent" interval=1m policy=ftp,read,write,test on-event="/system script run eam-wifi-command-agent"
-# The scheduler starts the agent on its next interval; keep import non-blocking.
+/system scheduler add name="eam-wifi-command-agent-v2" interval=30s policy=ftp,read,write,test on-event="/system script run eam-wifi-command-agent-v2"
+# Retire both older pollers only after the replacement script and scheduler exist.
+/system scheduler remove [find name="eam-wifi-agent"]
+/system scheduler remove [find name="eam-wifi-command-agent"]
+/system script remove [find name="eam-wifi-agent"]
+/system script remove [find name="eam-wifi-command-agent"]
+/system script run eam-wifi-command-agent-v2
