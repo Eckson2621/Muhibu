@@ -573,14 +573,18 @@ async function loadRouters(data=null){
    const activity=document.createElement("p");activity.className="muted";
    activity.textContent="Wateja online: "+(stats.active_sync_state==="fresh"?stats.active_clients||0:"Haijathibitishwa")+
     " · Vocha zilizotengenezwa: "+(stats.voucher_count||0)+
-    " · Thamani ya vocha: TSh "+Number(stats.voucher_value_tzs||0).toLocaleString("en-US");
+    " · Zimeuzwa: "+(stats.sold_voucher_count||0)+
+    " · Hazijauzwa: "+(stats.unsold_voucher_count||0)+
+    " · Mapato ya mauzo: TSh "+Number(stats.sold_value_tzs||0).toLocaleString("en-US");
    const traffic=document.createElement("p");traffic.className="muted";
    traffic.textContent="Download: "+formatBytes(stats.download_bytes||0)+" · Upload: "+formatBytes(stats.upload_bytes||0);
    const queue=document.createElement("p");queue.className="muted";
    queue.textContent="Amri zinazosubiri: "+(stats.pending_commands||0)+" · Zilizoshindwa na zinajaribiwa tena: "+(stats.failed_commands||0);
    const note=document.createElement("p");note.className="muted";
    note.textContent="Takwimu za wateja ni fresh: "+(stats.active_sync_state==="fresh"?"Ndiyo":stats.active_sync_state==="stale"?"Hapana, sync imepitwa na wakati":"Bado hakuna sync mpya")+
-    ". Thamani ya vocha ni thamani ya vocha zilizotengenezwa, si uthibitisho wa fedha zilizokusanywa.";
+    ". Thamani iliyozalishwa: TSh "+Number(stats.voucher_value_tzs||0).toLocaleString("en-US")+
+    "; vocha zilizofutwa: "+(stats.revoked_voucher_count||0)+
+    ". Mapato ya mauzo ni jumla ya bei za vocha zilizouzwa/kuanza kutumika; si uthibitisho wa miamala ya fedha iliyopokelewa.";
    el.append(h,status,location,lastSeen,activity,traffic,queue,note);
    const actions=document.createElement("div");actions.className="actions";
    const pair=document.createElement("button");pair.type="button";
@@ -1245,16 +1249,19 @@ export default {
       // Read-only, owner-scoped rollups for the global multi-location dashboard.
       // Router data continues to arrive through outbound HTTPS; no RouterOS admin ports are exposed.
       const routerFilter = "in.(" + routers.map(r => encodeURIComponent(r.id)).join(",") + ")";
-      const [voucherMetricsResponse, activeMetricsResponse, commandMetricsResponse] = await Promise.all([
-        supabaseRequest(env, "/rest/v1/vouchers?select=router_id,amount_tzs,status,sold_at&router_id=" + routerFilter + "&limit=50000"),
+      const [voucherMetricsResponse, voucherSessionMetricsResponse, activeMetricsResponse, commandMetricsResponse] = await Promise.all([
+        supabaseRequest(env, "/rest/v1/vouchers?select=id,router_id,amount_tzs,status,sold_at,activated_at,used_seconds&router_id=" + routerFilter + "&limit=50000"),
+        supabaseRequest(env, "/rest/v1/voucher_sessions?select=voucher_id,router_id,connected_at,used_seconds&router_id=" + routerFilter + "&limit=50000"),
         supabaseRequest(env, "/rest/v1/router_active_sessions?select=router_id,bytes_in,bytes_out,last_seen_at&router_id=" + routerFilter + "&limit=10000"),
         supabaseRequest(env, "/rest/v1/router_commands?select=router_id,status,attempts,created_at&router_id=" + routerFilter + "&status=in.(pending,failed)&limit=50000")
       ]);
       const voucherMetricRows = voucherMetricsResponse.ok ? await voucherMetricsResponse.json() : [];
+      const voucherSessionMetricRows = voucherSessionMetricsResponse.ok ? await voucherSessionMetricsResponse.json() : [];
+      const vouchersWithSessionHistory = new Set(voucherSessionMetricRows.map(session => session.voucher_id).filter(Boolean));
       const activeMetricRows = activeMetricsResponse.ok ? await activeMetricsResponse.json() : [];
       const commandMetricRows = commandMetricsResponse.ok ? await commandMetricsResponse.json() : [];
       const statsByRouter = new Map(routers.map(r => [r.id, {
-        voucher_count: 0, voucher_value_tzs: 0, active_clients: 0,
+        voucher_count: 0, voucher_value_tzs: 0, sold_voucher_count: 0, unsold_voucher_count: 0, sold_value_tzs: 0, revoked_voucher_count: 0, active_clients: 0,
         download_bytes: 0, upload_bytes: 0, pending_commands: 0, failed_commands: 0,
         active_sync_state: "waiting"
       }]));
@@ -1262,8 +1269,20 @@ export default {
         const stats = statsByRouter.get(voucher.router_id);
         if (!stats) continue;
         stats.voucher_count += 1;
-        const amount = Number(voucher.amount_tzs);
-        if (Number.isFinite(amount) && amount > 0) stats.voucher_value_tzs += amount;
+        const amount = Math.max(0, Number(voucher.amount_tzs) || 0);
+        stats.voucher_value_tzs += amount;
+        const status = String(voucher.status || "").toLowerCase();
+        const isRevoked = status === "revoked";
+        const isSold = Boolean(voucher.sold_at || voucher.activated_at || vouchersWithSessionHistory.has(voucher.id) ||
+          Number(voucher.used_seconds || 0) > 0 || ["active", "exhausted"].includes(status));
+        if (isRevoked) {
+          stats.revoked_voucher_count += 1;
+        } else if (isSold) {
+          stats.sold_voucher_count += 1;
+          stats.sold_value_tzs += amount;
+        } else {
+          stats.unsold_voucher_count += 1;
+        }
       }
       const routerById = new Map(routers.map(r => [r.id, r]));
       for (const session of activeMetricRows) {
