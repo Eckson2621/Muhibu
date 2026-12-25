@@ -52,6 +52,69 @@ body>main{display:block;width:100%;max-width:none;min-width:0;margin:0;padding:1
  .dashboard-content{width:100%;min-height:calc(100vh - 160px)}
 }
 
+
+/* DashCode-inspired navy dashboard with vivid, readable accent colors. */
+:root{color-scheme:dark;background:#0f172a;color:#e8eef9}
+html,body{background:#0f172a!important;color:#e8eef9}
+body{background:radial-gradient(ellipse at 80% -10%,#263b63 0,transparent 42%),#0f172a!important}
+body>main{padding:0 14px 28px!important}
+.brand{position:sticky;top:0;z-index:90;margin:0 -14px 18px!important;padding:12px 18px;background:rgba(30,41,59,.97);border-bottom:1px solid #334155;box-shadow:0 8px 24px #02061755;backdrop-filter:blur(14px)}
+.mark{background:linear-gradient(135deg,#22d3ee,#6366f1)!important;color:#071426!important;box-shadow:0 5px 18px #22d3ee33}
+.brand h1{letter-spacing:.04em}.brand p{color:#aab8d0!important}
+body:has(#dashboard:not(.hidden)) .hero{display:none}
+#dashboard{gap:14px!important;min-height:calc(100vh - 82px)!important}
+.dashboard-header{background:#1e293b!important;border:1px solid #334155!important;border-radius:12px!important;padding:14px 18px!important;box-shadow:0 8px 25px #02061735!important}
+.dashboard-header strong{color:#f8fafc}
+.dashboard-sidebar{background:#1e293b!important;border:1px solid #334155!important;border-radius:12px!important;padding:12px!important;box-shadow:0 8px 25px #02061735}
+.dashboard-sidebar:before{content:"MENU";display:block;color:#8292ad;font-size:10px;font-weight:800;letter-spacing:.14em;padding:5px 10px 12px}
+.dashboard-nav{gap:5px!important}
+.dashboard-nav button{background:transparent!important;color:#c4d0e3!important;border:1px solid transparent!important;border-radius:8px!important;padding:11px 12px!important;font-weight:600!important;font-size:13px!important;transition:background .16s,border-color .16s,transform .16s}
+.dashboard-nav button:hover{background:#293951!important;border-color:#3b4b65!important;transform:translateX(2px)}
+.dashboard-nav button.active{background:linear-gradient(100deg,#0ea5e9,#6366f1)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 5px 16px #2563eb44}
+.dashboard-content{padding:0!important}
+.dashboard-content>.panel,.panel{background:#1e293b!important;border:1px solid #334155!important;border-radius:12px!important;color:#e8eef9;box-shadow:0 8px 25px #0206172e!important}
+.dashboard-content>.panel{padding:18px!important;margin-bottom:14px!important}
+.dashboard-content>.panel>header{padding-bottom:12px;border-bottom:1px solid #334155;margin-bottom:14px}
+h2.section,.dashboard-content h2{color:#f1f5f9!important;font-weight:700;letter-spacing:-.02em}
+.muted,.field label{color:#a9b8ce!important}
+.card,.voucher-stat,.voucher-group,.voucher-stat-button{background:#111e33!important;border-color:#34445e!important;color:#e8eef9}
+.voucher-stat strong,.voucher-stat-button strong,.price{color:#22d3ee!important}
+.voucher-stat:nth-child(4n+1){border-top:3px solid #3b82f6!important}
+.voucher-stat:nth-child(4n+2){border-top:3px solid #06b6d4!important}
+.voucher-stat:nth-child(4n+3){border-top:3px solid #f97316!important}
+.voucher-stat:nth-child(4n){border-top:3px solid #8b5cf6!important}
+.voucher-stat-button:nth-child(4n+1){border-left:3px solid #3b82f6!important}
+.voucher-stat-button:nth-child(4n+2){border-left:3px solid #06b6d4!important}
+.voucher-stat-button:nth-child(4n+3){border-left:3px solid #f97316!important}
+.voucher-stat-button:nth-child(4n){border-left:3px solid #8b5cf6!important}
+.field input,.field select,textarea{background:#111e33!important;border:1px solid #3a4b66!important;color:#f8fafc!important;border-radius:8px!important}
+.field input:focus,.field select:focus,textarea:focus{border-color:#22d3ee!important;box-shadow:0 0 0 3px #22d3ee20!important}
+button{background:linear-gradient(110deg,#06b6d4,#3b82f6)!important;color:#fff!important;border-radius:8px!important;box-shadow:0 4px 12px #0ea5e933}
+button.secondary{background:#334155!important;color:#e2e8f0!important;box-shadow:none;border:1px solid #475569}
+button.secondary:hover{background:#40516b!important}
+.tabs button.active{background:linear-gradient(110deg,#06b6d4,#6366f1)!important;color:white!important}
+.status{background:#253c5b!important;color:#c8e5ff!important;border:1px solid #3b5a80}
+.notice{background:#123d4b!important;color:#b9f6ff!important;border:1px solid #0e7490}
+.notice.error{background:#4b2638!important;color:#ffe0e8!important;border-color:#be4569}
+.voucher-count{background:#293951!important;color:#dbeafe!important}
+.voucher-count.good{background:#123f3b!important;color:#a7f3d0!important}
+.voucher-count.warn{background:#513b20!important;color:#fde68a!important}
+.voucher-stat-button.active,.voucher-count-button.active{background:#123f4a!important;border-color:#22d3ee!important;color:#cffafe!important}
+#analyticsChart svg{max-width:100%;height:auto}
+#analyticsChart svg text{fill:#aebdd2!important}
+#analyticsChart svg line{stroke:#40516b!important}
+#analyticsChart svg rect{rx:3}
+table{border-color:#334155!important}
+th{background:#334155!important;color:#e2e8f0!important}
+td{border-color:#334155!important;color:#d8e2f1}
+@media(max-width:760px){
+ body>main{padding:0 10px 20px!important}
+ .brand{margin:0 -10px 12px!important;padding:10px 12px}
+ #dashboard{min-height:calc(100vh - 70px)!important}
+ .dashboard-header{padding:12px!important}
+ .dashboard-sidebar{background:#172338!important}
+ .dashboard-content>.panel{padding:14px!important}
+}
 </style></head>
 <body><main>
 <div class="brand"><div class="mark">M</div><div style="flex:1"><h1>MUHIBU</h1><p>EAM-WIFI · Usimamizi wa Hotspot na Vocha</p></div><button id="installApp" class="secondary" type="button" hidden>Sakinisha App</button></div>
