@@ -110,4 +110,7 @@ assert.ok(worker.includes("existingByUsername.get(normalized)") && !worker.inclu
 assert.ok(worker.includes("function voucherHasSessionHistory(v)") && worker.includes('if(state==="history")return voucherHasSessionHistory(v)'), "Voucher list must expose an explicit filter for vouchers with router session history");
 assert.ok(worker.includes('["history","Zenye historia ya kuunganishwa"]') && worker.includes("totals.history++") && worker.includes("counts.history++"), "Session-history totals must be visible globally and per package");
 
+
+assert.ok(worker.includes("&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50") && !worker.includes("attempts.lt.3"), "Failed voucher commands must remain eligible for retry without a hard attempt cap");
+assert.ok(!worker.includes("failedUpsertLimitReached") && !worker.includes("voucher_upsert_failed_three_times") && !worker.includes("failed_voucher_id_invalid"), "Transient router command failures must never auto-revoke or remove a voucher");
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
