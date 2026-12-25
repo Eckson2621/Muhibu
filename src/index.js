@@ -1043,10 +1043,21 @@ export default {
       }
       let commands = [];
       if (body.heartbeat_only !== true) {
-        // Retry failed voucher commands without an attempt cap; a transient router/ack failure must not revoke a valid voucher.
-        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50");
-        if (!queued.ok) return fail("router_command_queue_unavailable", 502);
-        commands = await queued.json();
+        // Deliver new commands immediately, but rate-limit failed-command retries to one attempt per minute.
+        // This prevents a 15-second scheduler (or duplicate agents) from hammering the same bad command.
+        const pending = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." +
+          encodeURIComponent(routerId) + "&status=eq.pending&order=created_at.asc&limit=50");
+        if (!pending.ok) return fail("router_command_queue_unavailable", 502);
+        commands = await pending.json();
+        const retrySlots = Math.max(0, 50 - commands.length);
+        if (retrySlots > 0) {
+          const retryBefore = new Date(Date.now() - 60000).toISOString();
+          const failed = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." +
+            encodeURIComponent(routerId) + "&status=eq.failed&or=(acknowledged_at.is.null,acknowledged_at.lt." +
+            encodeURIComponent(retryBefore) + ")&order=attempts.asc,acknowledged_at.asc,created_at.asc&limit=" + retrySlots);
+          if (!failed.ok) return fail("router_command_retry_queue_unavailable", 502);
+          commands = commands.concat(await failed.json());
+        }
       }
       return json({ ok: true, status: "online", checked_at: now, commands });
     }
@@ -1743,7 +1754,7 @@ export default {
         body: JSON.stringify({
           status: body.ok ? "acknowledged" : "failed",
           attempts,
-          acknowledged_at: body.ok ? new Date().toISOString() : null,
+          acknowledged_at: new Date().toISOString(),
           last_error: body.ok ? null : (typeof body.error === "string" ? body.error.slice(0,300) : "router_command_failed")
         })
       });

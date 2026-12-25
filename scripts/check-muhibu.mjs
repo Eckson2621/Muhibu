@@ -113,7 +113,7 @@ assert.ok(worker.includes("function voucherHasSessionHistory(v)") && worker.incl
 assert.ok(worker.includes('["history","Zenye historia ya kuunganishwa"]') && worker.includes("totals.history++") && worker.includes("counts.history++"), "Session-history totals must be visible globally and per package");
 
 
-assert.ok(worker.includes("&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50") && !worker.includes("attempts.lt.3"), "Failed voucher commands must remain eligible for retry without a hard attempt cap");
+assert.ok(worker.includes("&status=eq.pending&order=created_at.asc&limit=50") && worker.includes("&status=eq.failed&or=(acknowledged_at.is.null,acknowledged_at.lt.") && worker.includes("Date.now() - 60000") && !worker.includes("attempts.lt.3"), "Failed voucher commands must retry without a hard cap and with a 60-second backoff");
 assert.ok(!worker.includes("failedUpsertLimitReached") && !worker.includes("voucher_upsert_failed_three_times") && !worker.includes("failed_voucher_id_invalid"), "Transient router command failures must never auto-revoke or remove a voucher");
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
 
@@ -122,3 +122,6 @@ assert.ok(worker.includes("voucher_sync_metadata_save_failed"), "Voucher sync me
 assert.ok(worker.includes("Hali ya wateja haijathibitishwa") && worker.includes("Sync ya Active Hotspot ya mwisho"), "Active Hotspot freshness must be distinguished from voucher delivery status");
 
 assert.ok(worker.includes("errorJson") && worker.includes("voucher_sync_metadata_save_failed"), "Generated RouterOS command agent must report detailed failures and voucher metadata failures");
+
+assert.ok(worker.includes("acknowledged_at: new Date().toISOString()"), "Failed command acknowledgements must record the last attempt time for retry backoff");
+assert.ok(worker.includes("router_command_retry_queue_unavailable"), "Retry queue query failures must be surfaced separately from new-command queue failures");
