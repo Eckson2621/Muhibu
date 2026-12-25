@@ -208,7 +208,8 @@ function setupDashboardTabs(){const nav=$("dashboardNav");if(!nav)return;const s
 $("togglePassword").onclick=()=>{const field=$("password"),button=$("togglePassword"),show=field.type==="password";field.type=show?"text":"password";button.textContent=show?"Ficha":"Ona";button.setAttribute("aria-label",show?"Ficha nenosiri":"Onyesha nenosiri");button.setAttribute("aria-pressed",show?"true":"false")};
 async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;setupDashboardTabs();const packagesPromise=api("/api/packages").catch(e=>{console.warn("Packages unavailable",e);return null});const routersPromise=api("/api/routers").catch(e=>{console.warn("Routers unavailable",e);return null});const mePromise=api("/api/me").catch(e=>{console.warn("Admin status unavailable",e);return null});const [packages,routers]=await Promise.all([packagesPromise,routersPromise]);if(packages){loadPackages(packages);loadVoucherPackages(packages)}else{loadPackages();loadVoucherPackages()}if(routers){loadRouters(routers);loadVoucherControls(routers,packages||null)}else{loadRouters();loadVoucherControls(null,packages||null)}await Promise.all([loadBusinesses(),loadPortalRequests()]);const me=await mePromise;if(me?.is_platform_admin){$("adminPanel").classList.remove("hidden");await Promise.all([loadAdminBusinesses(),loadAdminRouters()]);setupDashboardTabs()}if(statusRefreshTimer)clearInterval(statusRefreshTimer);statusRefreshTimer=setInterval(()=>{if($("dashboard").classList.contains("hidden"))return;const active=document.querySelector("[data-dashboard-section]:not(.hidden)")?.id||"";if(active==="routersPanel")loadRouters();if(active==="portalRequestsPanel")loadPortalRequests();if((active==="clientStatusPanel"||active==="voucherManager")&&$("voucherFilter").value)loadVouchers();if(active==="adminPanel"&&!$("adminPanel").classList.contains("hidden"))loadAdminRouters()},30000)}
 async function loadVoucherPackages(data=null){const p=$("voucherPackage");const selected=p.value;p.innerHTML='<option value="">Inapakia vifurushi…</option>';try{const d=data||await api("/api/packages");if(!Array.isArray(d.packages))throw new Error("Jibu la vifurushi si sahihi.");p.innerHTML='<option value="">Chagua kifurushi</option>';for(const item of d.packages){const o=document.createElement("option");o.value=item.id;o.textContent=item.name+" — TSh "+Number(item.price_tzs).toLocaleString("en-US");p.append(o)}if(selected&&[...p.options].some(o=>o.value===selected))p.value=selected;voucherPackageCatalog=d.packages;if(!d.packages.length)p.innerHTML='<option value="">Hakuna kifurushi kinachopatikana</option>';return true}catch(e){p.innerHTML='<option value="">Imeshindikana kupakia vifurushi — gusa hapa kujaribu tena</option>';console.error("EAM-WIFI packages:",e);return false}}async function loadVoucherControls(routerData=null,packageData=null){await loadVoucherPackages(packageData);try{const r=routerData||await api("/api/routers");for(const id of ["voucherRouter","voucherFilter"]){const el=$(id);const old=el.value;el.innerHTML='<option value="">Chagua router</option>';for(const item of r.routers||[]){const o=document.createElement("option");o.value=item.id;o.textContent=item.router_name+" ("+item.integration_status+")";el.append(o)}if(old)el.value=old}if(r.routers?.length){$("voucherRouter").value=$("voucherRouter").value||r.routers[0].id;$("voucherFilter").value=$("voucherFilter").value||r.routers[0].id;await loadVouchers()}}catch(e){$("voucherList").textContent="Imeshindikana kupakia router/vocha: "+(e.message||"");console.error("EAM-WIFI router controls:",e)}}$("voucherPackage").addEventListener("focus",()=>{if($("voucherPackage").options.length<=1)loadVoucherPackages()});
-function voucherWasSold(v){return Boolean(v.sold_at||v.has_usage_session)}
+function voucherWasSold(v){const status=String(v.status||"").toLowerCase();return Boolean(v.sold_at||v.has_usage_session||v.activated_at||v.first_used_at||Number(v.used_seconds||0)>0||["active","exhausted"].includes(status))}
+function voucherSaleTimestamp(v){return v.sold_at||v.first_used_at||v.activated_at||v.source_snapshot_at||v.created_at||null}
 function voucherState(v){const s=String(v.status||"").toLowerCase(),sync=String(v.router_sync_status||"").toLowerCase();if(s==="revoked")return"revoked";if(sync==="failed_timeout")return"failed";if(sync==="pending")return"pending";if(sync==="failed")return"failed";if(sync==="not_queued")return"not_queued";if(s==="expired"||s==="exhausted")return"expired";if(["active","paused"].includes(s)||Number(v.used_seconds||0)>0)return"used";if(voucherWasSold(v))return"sold";return"unused"}
 function voucherStatusLabel(s){return({unused:"Haijauzwa",sold:"Imeuzwa",active:"Inatumika",exhausted:"Muda umeisha",expired:"Ime-expire",paused:"Imesitishwa",revoked:"Imewekwa kwenye foleni ya kufutwa",pending:"Inasubiri router",failed:"Imeshindwa kutumwa",not_queued:"Haijawekwa kwenye foleni"})[String(s||"").toLowerCase()]||String(s||"Haijulikani")}
 let activeVoucherFilter="";
@@ -439,10 +440,9 @@ function renderAnalyticsGraph(vouchers){
  for(let i=0;i<days;i++){const d=new Date(start);d.setDate(start.getDate()+i);const key=keyOf(d);buckets.push({date:d,key,value:0,count:0});byDay.set(key,buckets[buckets.length-1])}
  for(const v of Array.isArray(vouchers)?vouchers:[]){
   const status=String(v.status||"").toLowerCase();
-  const usedSeconds=Math.max(0,Number(v.used_seconds)||0)+Math.max(0,Number(v.active_session_uptime_seconds)||0);
-  const isUsed=Boolean(v.sold_at)||Boolean(v.has_usage_session)||Boolean(v.activated_at)||usedSeconds>0||["active","exhausted","expired"].includes(status);
-  if(!isUsed||["unused","revoked","deleted"].includes(status))continue;
-  const stamp=v.sold_at||v.activated_at||v.first_used_at||v.source_snapshot_at||v.created_at;if(!stamp)continue;
+  const isSold=voucherWasSold(v);
+  if(!isSold||["revoked","deleted"].includes(status))continue;
+  const stamp=voucherSaleTimestamp(v);if(!stamp)continue;
   const d=new Date(stamp);if(Number.isNaN(d.getTime()))continue;
   const bucket=byDay.get(keyOf(d));if(!bucket)continue;
   bucket.value+=Math.max(0,Number(v.amount_tzs)||0);bucket.count++;
@@ -451,7 +451,7 @@ function renderAnalyticsGraph(vouchers){
  const totalRevenue=buckets.reduce((s,b)=>s+b.value,0),totalVouchers=buckets.reduce((s,b)=>s+b.count,0);
  const average=days?totalRevenue/days:0;
  summary.innerHTML="";
- for(const [value,label] of [[ "TSh "+Math.round(totalRevenue).toLocaleString("en-US"),"Mapato ya kipindi"],[totalVouchers.toLocaleString("en-US"),"Vocha zilizouzwa"],["TSh "+Math.round(average).toLocaleString("en-US"),"Wastani wa mapato kwa siku"]]){
+ for(const [value,label] of [[ "TSh "+Math.round(totalRevenue).toLocaleString("en-US"),"Mapato ya kipindi"],[totalVouchers.toLocaleString("en-US"),"Vocha zilizouzwa / zilizotumika"],["TSh "+Math.round(average).toLocaleString("en-US"),"Wastani wa mapato kwa siku"]]){
   const box=document.createElement("div");box.className="voucher-stat";const strong=document.createElement("strong");strong.textContent=value;const span=document.createElement("span");span.textContent=label;box.append(strong,span);summary.append(box);
  }
  const width=720,height=270,left=64,right=20,top=20,bottom=42,plotW=width-left-right,plotH=height-top-bottom;
@@ -459,7 +459,7 @@ function renderAnalyticsGraph(vouchers){
  const y=value=>top+plotH-(value/scaleMax)*plotH;
  const x=i=>left+(days<=1?0:i/(days-1))*plotW;
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
- svg.setAttribute("viewBox","0 0 "+width+" "+height);svg.setAttribute("width","100%");svg.setAttribute("role","img");svg.setAttribute("aria-label",metric==="revenue"?"Thamani ya vocha zilizotumika kwa siku":"Idadi ya vocha zilizotumika kwa siku");
+ svg.setAttribute("viewBox","0 0 "+width+" "+height);svg.setAttribute("width","100%");svg.setAttribute("role","img");svg.setAttribute("aria-label",metric==="revenue"?"Mapato ya vocha zilizouzwa kwa siku":"Idadi ya vocha zilizotumika kwa siku");
  const add=(tag,attrs,parent=svg)=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));parent.append(node);return node};
  for(let i=0;i<=4;i++){const val=scaleMax*i/4,yy=y(val);add("line",{x1:left,y1:yy,x2:width-right,y2:yy,stroke:"#35566a","stroke-width":1,"stroke-dasharray":"4 5"});const label=metric==="revenue"?Math.round(val).toLocaleString("en-US"):Math.round(val).toString();const tx=add("text",{x:left-9,y:yy+4,"text-anchor":"end",fill:"#a9c1d1","font-size":11});tx.textContent=label}
  const points=buckets.map((b,i)=>[x(i),y(values[i])]);
@@ -470,7 +470,7 @@ function renderAnalyticsGraph(vouchers){
  for(let i=0;i<points.length;i++){if(days>30&&i%Math.ceil(days/30)!==0&&i!==points.length-1)continue;const circle=add("circle",{cx:points[i][0],cy:points[i][1],r:days<=30?3.2:2.2,fill:"#62e0d1",stroke:"#071b2b","stroke-width":1});circle.append(document.createElementNS(ns,"title"));circle.lastChild.textContent=buckets[i].date.toLocaleDateString()+" · "+(metric==="revenue"?"TSh "+buckets[i].value.toLocaleString("en-US"):buckets[i].count+" vocha")}
  for(let i=0;i<=4;i++){const idx=Math.round((days-1)*i/4),tx=add("text",{x:x(idx),y:height-13,"text-anchor":"middle",fill:"#a9c1d1","font-size":11});tx.textContent=buckets[idx].date.toLocaleDateString("en-US",{day:"numeric",month:"short"})}
  chart.innerHTML="";chart.append(svg);
- const peak=Math.max(0,...values),caption=metric==="revenue"?"Thamani ya juu ya vocha zilizotumika kwa siku: TSh "+peak.toLocaleString("en-US"):"Vocha zilizotumika zaidi kwa siku: "+peak;
+ const peak=Math.max(0,...values),caption=metric==="revenue"?"Mapato ya juu kwa siku: TSh "+peak.toLocaleString("en-US"):"Vocha zilizouzwa zaidi kwa siku: "+peak;
  $("analyticsCaption").textContent=caption+" · Kipindi: siku "+days+".";
 }
 $("analyticsPeriod")?.addEventListener("change",()=>renderAnalyticsGraph(latestClientVouchers));
