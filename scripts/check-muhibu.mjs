@@ -131,3 +131,6 @@ assert.ok(routerScript.includes(":serialize value=$item to=json") && routerScrip
 assert.ok(routerScript.includes("MUHIBU active sync v2 failed:") && routerScript.includes("check-certificate=yes"), "Active Hotspot sync must log the actual failure and require verified TLS");
 assert.ok(commandAgent.includes("eam-wifi-command-agent-v2") && commandAgent.includes("interval=30s"), "Router command agent installer must use one stable 30-second poller");
 assert.ok(commandAgent.includes('remove [find name="eam-wifi-agent"]') && commandAgent.includes('remove [find name="eam-wifi-command-agent"]'), "Router command agent installer must retire duplicate legacy pollers after installing v2");
+
+assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("Date.now() - 60000"), "Worker must persist router voucher confirmations and back off failed command retries");
+assert.ok(worker.includes("Hali ya wateja haijathibitishwa"), "Customer active-sync status must not be confused with voucher delivery status");
