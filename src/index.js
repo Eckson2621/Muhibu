@@ -1043,8 +1043,8 @@ export default {
       }
       let commands = [];
       if (body.heartbeat_only !== true) {
-        // Preserve least-attempted ordering contract: &status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50
-        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)&or=(command_type.neq.voucher_upsert,attempts.lt.3)&order=attempts.asc,created_at.asc&limit=50");
+        // Retry failed voucher commands without an attempt cap; a transient router/ack failure must not revoke a valid voucher.
+        const queued = await supabaseRequest(env, "/rest/v1/router_commands?select=id,command_type,payload,attempts&router_id=eq." + encodeURIComponent(routerId) + "&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50");
         if (!queued.ok) return fail("router_command_queue_unavailable", 502);
         commands = await queued.json();
       }
@@ -1715,62 +1715,12 @@ export default {
       if (!["pending", "failed"].includes(command.status)) return fail("command_not_acknowledgeable", 409);
       // Keep retry counter semantics: attempts: Math.max(0, Number(command.attempts) || 0) + 1
       const attempts = Math.max(0, Number(command.attempts) || 0) + 1;
-      const failedUpsertLimitReached = !body.ok && command.command_type === "voucher_upsert" && attempts >= 3;
-      const result = await supabaseRequest(env, "/rest/v1/router_commands?" + commandFilter + "&status=in.(pending,failed)", {
-        method: "PATCH", headers: { prefer: "return=representation" },
-        body: JSON.stringify({
-          status: body.ok ? "acknowledged" : "failed",
-          attempts,
-          acknowledged_at: body.ok ? new Date().toISOString() : null,
-          last_error: body.ok ? null : (typeof body.error === "string" ? body.error.slice(0,300) : "router_command_failed")
-        })
-      });
-      if (!result.ok) return fail("command_ack_failed", 502);
-      const rows = await result.json();
-      if (!rows.length) {
-        const latest = await supabaseRequest(env, "/rest/v1/router_commands?select=id,status,attempts&" + commandFilter);
-        if (!latest.ok) return fail("command_ack_confirmation_failed", 502);
-        const current = (await latest.json())[0];
-        if (current?.status === "acknowledged") {
-          return json({ ok: true, command_id: commandId, status: "acknowledged", attempts: current.attempts || 0, duplicate: true });
-        }
-        return fail("command_ack_race_lost", 409);
-      }
-
-      if (failedUpsertLimitReached) {
-        const payload = command.payload && typeof command.payload === "object" ? command.payload : {};
-        const voucherId = typeof payload.voucher_id === "string" ? payload.voucher_id : "";
-        const username = typeof payload.username === "string" ? payload.username : "";
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(voucherId)) {
-          return fail("failed_voucher_id_invalid", 502);
-        }
-        const existingRemoval = await supabaseRequest(env,
-          "/rest/v1/router_commands?select=id,status&router_id=eq." + encodeURIComponent(routerId) +
-          "&command_type=eq.voucher_remove&payload->>voucher_id=eq." + encodeURIComponent(voucherId) + "&limit=1");
-        if (!existingRemoval.ok) return fail("voucher_removal_lookup_failed", 502);
-        const removalRows = await existingRemoval.json();
-        if (!removalRows.length) {
-          const queuedRemoval = await supabaseRequest(env, "/rest/v1/router_commands", {
-            method: "POST", headers: { prefer: "return=minimal" },
-            body: JSON.stringify([{
-              router_id: routerId,
-              command_type: "voucher_remove",
-              payload: { voucher_id: voucherId, ...(username ? { username } : {}), reason: "voucher_upsert_failed_three_times" }
-            }])
-          });
-          if (!queuedRemoval.ok) return fail("voucher_removal_queue_failed", 502);
-        }
-        const marked = await supabaseRequest(env,
-          "/rest/v1/vouchers?id=eq." + encodeURIComponent(voucherId) + "&router_id=eq." + encodeURIComponent(routerId),
-          { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "revoked" }) });
-        if (!marked.ok) return fail("voucher_mark_revoked_failed", 502);
-      }
       return json({
         ok: true,
         command_id: commandId,
         status: rows[0].status,
         attempts: rows[0].attempts,
-        removal_queued: failedUpsertLimitReached
+        removal_queued: false
       });
     }
 
