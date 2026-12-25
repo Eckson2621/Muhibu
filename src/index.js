@@ -1713,8 +1713,29 @@ export default {
         return json({ ok: true, command_id: commandId, status: "acknowledged", attempts: command.attempts || 0, duplicate: true });
       }
       if (!["pending", "failed"].includes(command.status)) return fail("command_not_acknowledgeable", 409);
-      // Keep retry counter semantics: attempts: Math.max(0, Number(command.attempts) || 0) + 1
+      // Persist every router acknowledgement. Failed commands remain retryable; a transient
+      // RouterOS error must never revoke a valid voucher or queue its removal.
       const attempts = Math.max(0, Number(command.attempts) || 0) + 1;
+      const result = await supabaseRequest(env, "/rest/v1/router_commands?" + commandFilter + "&status=in.(pending,failed)", {
+        method: "PATCH", headers: { prefer: "return=representation" },
+        body: JSON.stringify({
+          status: body.ok ? "acknowledged" : "failed",
+          attempts,
+          acknowledged_at: body.ok ? new Date().toISOString() : null,
+          last_error: body.ok ? null : (typeof body.error === "string" ? body.error.slice(0,300) : "router_command_failed")
+        })
+      });
+      if (!result.ok) return fail("command_ack_failed", 502);
+      const rows = await result.json();
+      if (!rows.length) {
+        const latest = await supabaseRequest(env, "/rest/v1/router_commands?select=id,status,attempts&" + commandFilter);
+        if (!latest.ok) return fail("command_ack_confirmation_failed", 502);
+        const current = (await latest.json())[0];
+        if (current?.status === "acknowledged") {
+          return json({ ok: true, command_id: commandId, status: "acknowledged", attempts: current.attempts || 0, duplicate: true });
+        }
+        return fail("command_ack_race_lost", 409);
+      }
       return json({
         ok: true,
         command_id: commandId,
