@@ -120,3 +120,5 @@ console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, 
 assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("router_username: username, last_router_sync_at: syncedAt"), "Successful voucher_upsert acknowledgements must persist router identity and sync timestamps");
 assert.ok(worker.includes("voucher_sync_metadata_save_failed"), "Voucher sync metadata failures must not be silently reported as a complete sync");
 assert.ok(worker.includes("Hali ya wateja haijathibitishwa") && worker.includes("Sync ya Active Hotspot ya mwisho"), "Active Hotspot freshness must be distinguished from voucher delivery status");
+
+assert.ok(worker.includes("errorJson") && worker.includes("voucher_sync_metadata_save_failed"), "Generated RouterOS command agent must report detailed failures and voucher metadata failures");
