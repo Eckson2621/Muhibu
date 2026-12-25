@@ -37,6 +37,21 @@ button{border:0;border-radius:11px;background:#16b8a8;color:#05252b;font-weight:
 .voucher-group .price{font-size:20px}
 header.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h2.section{font-size:20px;margin:0 0 14px}.hidden{display:none!important}
 @media(max-width:520px){main{padding:18px 13px 40px}.panel{padding:16px}.hero{padding-top:10px}}
+
+/* Full-screen dashboard layout: keep the application flush to the viewport. */
+html,body{width:100%;min-width:0;min-height:100%;overflow-x:hidden}
+body{min-height:100vh}
+body>main{display:block;width:100%;max-width:none;min-width:0;margin:0;padding:14px 14px 32px}
+#dashboard{width:100%;max-width:none;min-width:0;min-height:calc(100vh - 150px);grid-template-columns:250px minmax(0,1fr);gap:14px}
+.dashboard-header,.dashboard-sidebar,.dashboard-content{min-width:0;max-width:none}
+.dashboard-content{width:100%;min-height:calc(100vh - 190px)}
+.dashboard-content>.panel{width:100%;max-width:none}
+@media(max-width:760px){
+ body>main{padding:10px 10px 24px}
+ #dashboard{width:100%;min-height:calc(100vh - 130px);grid-template-columns:minmax(0,1fr)}
+ .dashboard-content{width:100%;min-height:calc(100vh - 160px)}
+}
+
 </style></head>
 <body><main>
 <div class="brand"><div class="mark">M</div><div style="flex:1"><h1>MUHIBU</h1><p>EAM-WIFI · Usimamizi wa Hotspot na Vocha</p></div><button id="installApp" class="secondary" type="button" hidden>Sakinisha App</button></div>
