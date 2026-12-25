@@ -106,4 +106,8 @@ assert.ok(worker.includes("[:pick $username 0 3] =") && worker.includes('"EAM"')
 assert.ok(worker.includes("const uniqueCandidateNames = [...new Set(candidateNames)]") && worker.includes("username_normalized=in.("), "Legacy voucher import must batch existing-row lookups to stay within the Workers subrequest budget");
 assert.ok(worker.includes("existingByUsername.get(normalized)") && !worker.includes('username_normalized=eq." + encodeURIComponent(normalized)'), "Legacy voucher import must reuse the batched lookup instead of issuing one query per voucher");
 
+
+assert.ok(worker.includes("function voucherHasSessionHistory(v)") && worker.includes('if(state==="history")return voucherHasSessionHistory(v)'), "Voucher list must expose an explicit filter for vouchers with router session history");
+assert.ok(worker.includes('["history","Zenye historia ya kuunganishwa"]') && worker.includes("totals.history++") && worker.includes("counts.history++"), "Session-history totals must be visible globally and per package");
+
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
