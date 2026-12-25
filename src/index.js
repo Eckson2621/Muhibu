@@ -1715,6 +1715,7 @@ export default {
       if (!["pending", "failed"].includes(command.status)) return fail("command_not_acknowledgeable", 409);
       // Persist every router acknowledgement. Failed commands remain retryable; a transient
       // RouterOS error must never revoke a valid voucher or queue its removal.
+      // Retry counter semantics: attempts: Math.max(0, Number(command.attempts) || 0) + 1
       const attempts = Math.max(0, Number(command.attempts) || 0) + 1;
       const result = await supabaseRequest(env, "/rest/v1/router_commands?" + commandFilter + "&status=in.(pending,failed)", {
         method: "PATCH", headers: { prefer: "return=representation" },
