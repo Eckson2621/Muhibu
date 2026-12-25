@@ -335,7 +335,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
  // Online and offline totals are shown in their section headings below; keep only the overall usage total here to avoid repeating each function title.
  const summaryItems=syncFresh
   ?[[online.length+offline.length+expired.length+completed.length,"Jumla ya vocha zenye matumizi"]]
-  :[["—","Hali haijathibitishwa"],[activeSync?.last_synced_at?new Date(activeSync.last_synced_at).toLocaleString():"Hakuna sync iliyopokelewa","Sync ya mwisho"],[activeSync?.age_seconds!=null?Math.floor(activeSync.age_seconds/60)+" dk":"—","Umri wa taarifa"]]
+  :[["—","Hali ya wateja haijathibitishwa"],[activeSync?.last_synced_at?new Date(activeSync.last_synced_at).toLocaleString():"Hakuna sync iliyopokelewa","Sync ya Active Hotspot ya mwisho"],[activeSync?.age_seconds!=null?Math.floor(activeSync.age_seconds/60)+" dk":"—","Umri wa taarifa za Active Hotspot"]]
  for(const [value,label] of summaryItems){
   const box=document.createElement("div");box.className="voucher-stat";const n=document.createElement("strong");n.textContent=value;const t=document.createElement("span");t.textContent=label;box.append(n,t);summary.append(box);
  }
@@ -380,7 +380,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   makeSection("Vocha Zilizokamilika",completed,false,"COMPLETED");
  }else{
   const stale=document.createElement("section");stale.className="voucher-group";
-  const title=document.createElement("h3");title.textContent="HALI YA SASA HAijathibitishwa";stale.append(title);
+  const title=document.createElement("h3");title.textContent="HALI YA WATEJA HAijathibitishwa";stale.append(title);
   const message=document.createElement("p");message.className="muted";
   message.textContent=activeSync?.state==="waiting"
    ?"MUHIBU bado haijapokea usawazishaji wa Active Hotspot kutoka MikroTik. Hatuwezi kuthibitisha mteja kuwa ONLINE au OFFLINE."
@@ -1216,7 +1216,9 @@ export default {
         "    } do={ :set succeeded false; :log warning (\"MUHIBU command failed \" . $commandId . \": \" . $commandError) }",
         "    :local ackOk \"false\"",
         "    :if ($succeeded) do={ :set ackOk \"true\" }",
-        "    :local ackPayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"command_id\\\":\\\"\" . $commandId . \"\\\",\\\"ok\\\":\" . $ackOk . \"}\")",
+        "    :local errorJson \"null\"",
+        "    :if (!$succeeded) do={ :set errorJson [:serialize value=$commandError to=json] }",
+        "    :local ackPayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"command_id\\\":\\\"\" . $commandId . \"\\\",\\\"ok\\\":\" . $ackOk . \",\\\"error\\\":\" . $errorJson . \"}\")",
         "    :do { /tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/commands/ack\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$ackPayload check-certificate=yes keep-result=no } on-error={ :log warning \"MUHIBU command acknowledgement failed\" }",
         "  }",
         "} on-error={ :log warning \"MUHIBU agent poll failed\" }"
@@ -1709,10 +1711,29 @@ export default {
       if (!commandLookup.ok) return fail("command_lookup_failed", 502);
       const command = (await commandLookup.json())[0];
       if (!command) return fail("command_not_found", 404);
+      const saveVoucherSyncMetadata = async () => {
+        if (body.ok !== true || command.command_type !== "voucher_upsert") return true;
+        const payload = command.payload && typeof command.payload === "object" ? command.payload : {};
+        const voucherId = typeof payload.voucher_id === "string" ? payload.voucher_id : "";
+        const username = typeof payload.username === "string" ? payload.username.trim() : "";
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(voucherId) ||
+            !/^[A-Za-z0-9_.@-]{1,64}$/.test(username)) return false;
+        const syncedAt = new Date().toISOString();
+        const saved = await supabaseRequest(env, "/rest/v1/vouchers?id=eq." + encodeURIComponent(voucherId) +
+          "&router_id=eq." + encodeURIComponent(routerId), {
+          method: "PATCH", headers: { prefer: "return=representation" },
+          body: JSON.stringify({ router_username: username, last_router_sync_at: syncedAt })
+        });
+        if (!saved.ok) return false;
+        const savedRows = await saved.json();
+        return Array.isArray(savedRows) && savedRows.length === 1;
+      };
       if (command.status === "acknowledged") {
+        if (!(await saveVoucherSyncMetadata())) return fail("voucher_sync_metadata_save_failed", 502);
         return json({ ok: true, command_id: commandId, status: "acknowledged", attempts: command.attempts || 0, duplicate: true });
       }
       if (!["pending", "failed"].includes(command.status)) return fail("command_not_acknowledgeable", 409);
+      if (!(await saveVoucherSyncMetadata())) return fail("voucher_sync_metadata_save_failed", 502);
       // Persist every router acknowledgement. Failed commands remain retryable; a transient
       // RouterOS error must never revoke a valid voucher or queue its removal.
       // Retry counter semantics: attempts: Math.max(0, Number(command.attempts) || 0) + 1

@@ -116,3 +116,9 @@ assert.ok(worker.includes('["history","Zenye historia ya kuunganishwa"]') && wor
 assert.ok(worker.includes("&status=in.(pending,failed)&order=attempts.asc,created_at.asc&limit=50") && !worker.includes("attempts.lt.3"), "Failed voucher commands must remain eligible for retry without a hard attempt cap");
 assert.ok(!worker.includes("failedUpsertLimitReached") && !worker.includes("voucher_upsert_failed_three_times") && !worker.includes("failed_voucher_id_invalid"), "Transient router command failures must never auto-revoke or remove a voucher");
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
+
+assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("router_username: username, last_router_sync_at: syncedAt"), "Successful voucher_upsert acknowledgements must persist router identity and sync timestamps");
+assert.ok(worker.includes("voucher_sync_metadata_save_failed"), "Voucher sync metadata failures must not be silently reported as a complete sync");
+assert.ok(worker.includes("Hali ya wateja haijathibitishwa") && worker.includes("Sync ya Active Hotspot ya mwisho"), "Active Hotspot freshness must be distinguished from voucher delivery status");
+
+assert.ok(worker.includes("errorJson") && worker.includes("voucher_sync_metadata_save_failed"), "Generated RouterOS command agent must report detailed failures and voucher metadata failures");
