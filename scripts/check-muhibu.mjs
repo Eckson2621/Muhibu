@@ -81,6 +81,12 @@ assert.ok(portal.includes("EAM-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}-[23456789AB
 assert.ok(portal.includes("paymentPhoneForm") && portal.includes("Cash mkononi"), "Portal must provide separate mobile-payment and cash flows");
 assert.ok(portal.includes("function packageDuration(p)") && portal.includes("p.validity_seconds"), "Calendar packages must display their validity duration");
 assert.ok(portal.includes("localStorage") && portal.includes("/api/portal/request"), "Portal must save and restore mobile-payment progress");
+assert.ok(worker.includes('url.pathname.endsWith("/assign")') && worker.includes("eam_assign_portal_voucher"), "Portal requests must support atomic voucher assignment");
+assert.ok(worker.includes("available_vouchers") && worker.includes("last_router_sync_at=not.is.null"), "Only unused vouchers confirmed on MikroTik may be offered for portal assignment");
+assert.ok(worker.includes("assigned_voucher_id") && worker.includes("assigned_voucher"), "Portal restore must return the voucher assigned to the requesting device");
+assert.ok(portal.includes("function showAssignedVoucher") && portal.includes("pollAssignedVoucher"), "Captive portal must automatically receive and display an assigned voucher");
+assert.ok(portal.includes("INGIA KWENYE INTERNET") && portal.includes("input.readOnly=true"), "Assigned voucher must be locked and customer must only be able to connect");
+
 for (const match of portal.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { if (match[1].trim()) assert.doesNotThrow(() => new Function(match[1]), "Captive portal inline JavaScript must parse"); }
 assert.ok(worker.includes("eam_expire_dormant_vouchers") && worker.includes("async scheduled"), "Worker must schedule dormant voucher expiry");
 assert.ok(worker.includes('if(s==="expired"||s==="exhausted")return"expired"'), "Exhausted vouchers must be counted in the expired voucher group");
