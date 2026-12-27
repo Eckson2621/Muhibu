@@ -125,6 +125,10 @@ assert.ok(worker.includes("&command_type=eq.voucher_upsert&status=in.(pending,fa
 assert.ok(worker.includes("commandAt > lastSyncedAt") && worker.includes('lastSyncedAt > 0 ? "synced"'), "Voucher sync state must use persisted router confirmation timestamps");
 assert.ok(syncMetadataMigration.includes("status = 'acknowledged'") && syncMetadataMigration.includes("last_router_sync_at = a.acknowledged_at") && syncMetadataMigration.includes("v.last_router_sync_at is null"), "Backfill must only restore missing metadata from acknowledged router commands");
 
+assert.ok(worker.includes('refreshToken=data.refresh_token||""') && worker.includes('authRequest("token?grant_type=refresh_token"'), "Login must retain the Supabase refresh token and refresh expired access tokens");
+assert.ok(worker.includes("if(r.status===401&&refreshToken)") && worker.includes("authRefreshPromise"), "Dashboard API must retry one unauthorized request through a single-flight refresh");
+assert.ok(worker.includes('refreshToken="";authRefreshPromise=null'), "Logout must clear both access and refresh credentials");
+
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
 
 assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("router_username: username, last_router_sync_at: syncedAt"), "Successful voucher_upsert acknowledgements must persist router identity and sync timestamps");
