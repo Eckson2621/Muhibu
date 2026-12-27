@@ -115,6 +115,35 @@ td{border-color:#334155!important;color:#d8e2f1}
  .dashboard-sidebar{background:#172338!important}
  .dashboard-content>.panel{padding:14px!important}
 }
+
+/* Accessibility pass: strengthen text contrast and make interactive states obvious. */
+:root{--text-primary:#f8fafc;--text-secondary:#d4deec;--text-muted:#bdc9da;--accent-cyan:#67e8f9;--accent-blue:#93c5fd}
+body,#auth,#dashboard,.panel,.card,.voucher-group,.voucher-stat,.voucher-stat-button{color:var(--text-primary)}
+p,li,td,.description,.help-text{color:var(--text-secondary)}
+.muted,.brand p,.hero p,.field label,.voucher-stat span,.voucher-stat-button span,.caption,.small-text{color:var(--text-muted)!important}
+h1,h2,h3,h4,h5,h6,strong,b,th{color:#f8fafc}
+a{color:var(--accent-cyan);text-decoration-color:#67e8f966}
+a:hover{color:#a5f3fc;text-decoration:underline}
+::placeholder{color:#9fb0c8!important;opacity:1}
+.field input,.field select,textarea,input,select{color:#f8fafc}
+.field select option,select option{background:#172338;color:#f8fafc}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid #67e8f9!important;outline-offset:2px}
+button:disabled{background:#334155!important;color:#cbd5e1!important;box-shadow:none!important}
+.status{color:#e0f2fe!important;background:#1e3a5f!important;border-color:#4775a8!important}
+.notice{color:#cffafe!important}
+.notice.error{color:#ffe4e6!important}
+.voucher-count,.voucher-count-button{color:#e2e8f0!important}
+.voucher-count.good{color:#bbf7d0!important}
+.voucher-count.warn{color:#fef3c7!important}
+.voucher-stat strong,.voucher-stat-button strong,.price{color:#67e8f9!important}
+table{width:100%;border-collapse:collapse}
+th{color:#f8fafc!important;background:#334155!important}
+td{color:#e2e8f0!important}
+tbody tr:nth-child(even){background:#172338}
+tbody tr:hover{background:#24364f}
+hr{border:0;border-top:1px solid #475569}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 </style></head>
 <body><main>
 <div class="brand"><div class="mark">M</div><div style="flex:1"><h1>MUHIBU</h1><p>EAM-WIFI · Usimamizi wa Hotspot na Vocha</p></div><button id="installApp" class="secondary" type="button" hidden>Sakinisha App</button></div>
