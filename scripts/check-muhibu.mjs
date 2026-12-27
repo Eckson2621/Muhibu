@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const worker = readFileSync("src/index.js", "utf8");
 const migration = readFileSync("migrations/20261216_add_client_data_usage_and_history_pagination.sql", "utf8");
+const syncMetadataMigration = readFileSync("migrations/20261227082452_backfill_acknowledged_voucher_sync_metadata.sql", "utf8");
 const counterMigration = readFileSync("migrations/20261216_fix_routeros_session_counter_baselines.sql", "utf8");
 const routerScript = readFileSync("routeros/eam-wifi-active-sync.rsc", "utf8");
 const commandAgent = readFileSync("routeros/eam-wifi-command-agent.rsc", "utf8");
@@ -119,6 +120,10 @@ const clientStatusRenderer = worker.slice(worker.indexOf("function renderClientS
 assert.ok(worker.includes("const hideClientNetworkIdentifiers = ({ address: _address, mac_address: _macAddress, ...safeSession }) => safeSession") && worker.includes(".map(hideClientNetworkIdentifiers)"), "Dashboard API must strip client IP and MAC before returning sessions/history");
 assert.ok(!clientStatusRenderer.includes("session?.address") && !clientStatusRenderer.includes("history.address") && !clientStatusRenderer.includes("session.address"), "Client dashboard must not display raw IP or MAC identifiers");
 assert.ok(worker.includes('const fields=["username","connected_at","disconnected_at","login_by","bytes_in","bytes_out"]'), "Client history CSV export must not include IP or MAC identifiers");
+
+assert.ok(worker.includes("&command_type=eq.voucher_upsert&status=in.(pending,failed)&order=created_at.desc"), "Dashboard refresh must fetch only outstanding voucher sync commands, not the full acknowledged history");
+assert.ok(worker.includes("commandAt > lastSyncedAt") && worker.includes('lastSyncedAt > 0 ? "synced"'), "Voucher sync state must use persisted router confirmation timestamps");
+assert.ok(syncMetadataMigration.includes("status = 'acknowledged'") && syncMetadataMigration.includes("last_router_sync_at = a.acknowledged_at") && syncMetadataMigration.includes("v.last_router_sync_at is null"), "Backfill must only restore missing metadata from acknowledged router commands");
 
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
 
