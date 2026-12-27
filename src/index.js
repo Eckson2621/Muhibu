@@ -334,8 +334,8 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   .map(([key,v])=>({...v,router_username:v.router_username||v.username||key,used_seconds:Number(v.used_seconds||0),is_currently_active:false,last_history_session:historyByUsername.get(key)||null})):[];
  // Online and offline totals are shown in their section headings below; keep only the overall usage total here to avoid repeating each function title.
  const summaryItems=syncFresh
-  ?[[online.length+offline.length+expired.length+completed.length,"Jumla ya vocha zenye matumizi"]]
-  :[["—","Hali ya wateja haijathibitishwa"],[activeSync?.last_synced_at?new Date(activeSync.last_synced_at).toLocaleString():"Hakuna sync iliyopokelewa","Sync ya Active Hotspot ya mwisho"],[activeSync?.age_seconds!=null?Math.floor(activeSync.age_seconds/60)+" dk":"—","Umri wa taarifa za Active Hotspot"]]
+  ?[[online.length,"Wateja ONLINE"],[offline.length,"Wateja OFFLINE"],[expired.length,"Vocha EXPIRED"],[completed.length,"Vocha Zilizokamilika"],[online.length+offline.length+expired.length+completed.length,"Jumla ya vocha zenye matumizi"]]
+  :[["HAIJATHIBITISHWA","Hali ya sasa"],[activeSync?.last_synced_at?new Date(activeSync.last_synced_at).toLocaleString():"Hakuna sync iliyopokelewa","Active Hotspot sync ya mwisho"],[activeSync?.age_seconds!=null?Math.floor(activeSync.age_seconds/60)+" dk "+(activeSync.age_seconds%60)+" sek":"—","Umri wa taarifa za Active Hotspot"]]
  for(const [value,label] of summaryItems){
   const box=document.createElement("div");box.className="voucher-stat";const n=document.createElement("strong");n.textContent=value;const t=document.createElement("span");t.textContent=label;box.append(n,t);summary.append(box);
  }
