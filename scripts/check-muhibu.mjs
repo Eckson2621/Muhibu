@@ -14,6 +14,7 @@ const portal = readFileSync("hotspot/login.html", "utf8");
 const dormantMigration = readFileSync("migrations/20261219_add_portal_requests_and_dormant_expiry.sql", "utf8");
 const wrangler = readFileSync("wrangler.toml", "utf8");
 const sessionMigration = readFileSync("migrations/20261219_sync_router_sessions_to_voucher_sessions.sql", "utf8");
+const activeSnapshotMigration = readFileSync("migrations/20261227091558_restore_router_active_session_snapshot_sync.sql", "utf8");
 const reconnectExpiryMigration = readFileSync("migrations/20261219_reset_dormant_timer_on_reconnect.sql", "utf8");
 const closeDormantMigration = readFileSync("migrations/20261219_close_dormant_voucher_sessions.sql", "utf8");
 const resumeGuardMigration = readFileSync("migrations/20261219_guard_session_resume_on_voucher_state.sql", "utf8");
@@ -95,6 +96,9 @@ const heartbeatGenerator = worker.slice(worker.indexOf("const heartbeatLines"), 
 assert.ok(heartbeatGenerator.includes("activePayload") && !heartbeatGenerator.includes(":if ([:len $activeRecords] > 0) do={"), "Generated RouterOS script must send empty active snapshots so disconnects are recorded");
 assert.ok(dormantMigration.includes("interval '72 hours'") && dormantMigration.includes("active_sync_at >= v_now - interval '2 minutes'"), "Dormant expiry must use 72 hours and fresh router snapshots");
 assert.ok(sessionMigration.includes("status = 'paused'") && sessionMigration.includes("disconnected_at = v_now"), "RouterOS snapshots must pause sessions and stamp the actual disconnect");
+assert.ok(activeSnapshotMigration.includes("insert into public.router_active_sessions") && activeSnapshotMigration.includes("delete from public.router_active_sessions"), "Every authenticated RouterOS snapshot, including an empty one, must refresh the live-session table");
+assert.ok(activeSnapshotMigration.includes("paused_voucher_sessions") && activeSnapshotMigration.includes("update public.vouchers v"), "RouterOS snapshots must pause disconnected voucher sessions without resetting usage");
+assert.ok(activeSnapshotMigration.includes("counter_start_in") && activeSnapshotMigration.includes("counter_start_out"), "Active snapshot repair must preserve monotonic per-session traffic counters");
 assert.ok(sessionMigration.includes("session_paused") && sessionMigration.includes("router_active_sessions"), "Same-device reconnect must wait for an authoritative active router snapshot");
 assert.ok(reconnectExpiryMigration.includes("status = 'paused'") && reconnectExpiryMigration.includes("disconnected_at = null"), "RouterOS reconnect must reset the dormant clock");
 assert.ok(resumeGuardMigration.includes("v.status in ('active','paused')") && resumeGuardMigration.includes("v.expires_at > v_now") && resumeGuardMigration.includes("sum(all_sessions.used_seconds)"), "Expired and exhausted vouchers must never be resumed by a router snapshot");
