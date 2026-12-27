@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const worker = readFileSync("src/index.js", "utf8");
 const migration = readFileSync("migrations/20261216_add_client_data_usage_and_history_pagination.sql", "utf8");
+const deployWorkflow = readFileSync(".github/workflows/deploy-muhibu.yml", "utf8");
 const syncMetadataMigration = readFileSync("migrations/20261227082452_backfill_acknowledged_voucher_sync_metadata.sql", "utf8");
 const counterMigration = readFileSync("migrations/20261216_fix_routeros_session_counter_baselines.sql", "utf8");
 const routerScript = readFileSync("routeros/eam-wifi-active-sync.rsc", "utf8");
@@ -141,6 +142,9 @@ const subscriptionGuardIndex = worker.indexOf('return fail("router_subscription_
 const commandDeliveryIndex = worker.indexOf("let commands = [];", checkinRouteStart);
 assert.ok(worker.includes('if (!["trial", "active"].includes(router.subscription_status))') && subscriptionGuardIndex > checkinRouteStart && commandDeliveryIndex > subscriptionGuardIndex, "Expired or suspended routers must be blocked before command delivery");
 assert.ok(worker.includes('r.integration_status === "suspended"') && worker.includes('"IMESITISHWA"'), "Suspended router state must remain visible instead of being overwritten as online/offline");
+
+assert.ok(deployWorkflow.includes("Validate Worker before deployment") && deployWorkflow.includes("run: npm run check"), "Production deployment must run Worker validation before deploying");
+assert.ok(deployWorkflow.includes("/health/supabase") && deployWorkflow.includes("Production Worker and Supabase connection are healthy"), "Production deployment must verify the live Worker and Supabase connection afterward");
 
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
 
