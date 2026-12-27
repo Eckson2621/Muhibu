@@ -129,6 +129,10 @@ assert.ok(worker.includes('refreshToken=data.refresh_token||""') && worker.inclu
 assert.ok(worker.includes("if(r.status===401&&refreshToken)") && worker.includes("authRefreshPromise"), "Dashboard API must retry one unauthorized request through a single-flight refresh");
 assert.ok(worker.includes('refreshToken="";authRefreshPromise=null'), "Logout must clear both access and refresh credentials");
 
+assert.ok(worker.includes("function voucherWasSold(v){return Boolean(v.sold_at)}") && worker.includes("function voucherSaleTimestamp(v){return v.sold_at||null}"), "Sales and revenue must be based only on an explicit sold_at record");
+assert.ok(worker.includes('if(state==="sold")return voucherWasSold(v)') && worker.includes("if(voucherWasSold(v))totals.sold++"), "Sold filters and totals must exclude vouchers that are only active or used");
+assert.ok(worker.includes('"Vocha zilizouzwa"') && !worker.includes('"Vocha zilizouzwa / zilizotumika"'), "Analytics must label explicit sales separately from usage");
+
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
 
 assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("router_username: username, last_router_sync_at: syncedAt"), "Successful voucher_upsert acknowledgements must persist router identity and sync timestamps");
