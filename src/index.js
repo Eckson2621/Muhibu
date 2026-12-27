@@ -1974,7 +1974,7 @@ export default {
         (historyTo ? "&connected_at=lt." + encodeURIComponent(new Date(Date.parse(localDateStartUtc(historyTo)) + 86400000).toISOString()) : "");
       const historyResponse = await supabaseRequest(env, "/rest/v1/router_client_history?select=id,username,address,mac_address,login_by,server,bytes_in,bytes_out,connected_at,last_seen_at,disconnected_at&router_id=eq." + encodeURIComponent(routerId) + "&order=connected_at.desc&limit=" + encodeURIComponent(String(historyLimit + 1)) + "&offset=" + encodeURIComponent(String(historyOffset)) + historyDateFilter);
       if (!historyResponse.ok) return fail("client_history_unavailable", 502);
-      const commandResponse = await supabaseGetAllRows(env, "/rest/v1/router_commands?select=payload,status,created_at,acknowledged_at&router_id=eq." + encodeURIComponent(routerId) + "&command_type=eq.voucher_upsert&order=created_at.desc");
+      const commandResponse = await supabaseGetAllRows(env, "/rest/v1/router_commands?select=payload,status,created_at,acknowledged_at&router_id=eq." + encodeURIComponent(routerId) + "&command_type=eq.voucher_upsert&status=in.(pending,failed)&order=created_at.desc");
       if (!commandResponse.ok) return fail("voucher_sync_status_unavailable", 502);
       const syncByVoucher = new Map();
       for (const command of await commandResponse.json()) {
@@ -1986,7 +1986,12 @@ export default {
         const commandStatus = command?.status;
         const failedAt = command?.acknowledged_at || command?.created_at;
         const failedForMs = commandStatus === "failed" && failedAt ? Date.now() - new Date(failedAt).getTime() : 0;
-        const syncStatus = commandStatus === "acknowledged" ? "synced" : (commandStatus === "failed" && failedForMs >= 120000 ? "failed_timeout" : (commandStatus || "not_queued"));
+        const lastSyncedAt = v.last_router_sync_at ? new Date(v.last_router_sync_at).getTime() : 0;
+        const commandAt = command ? new Date(command.acknowledged_at || command.created_at).getTime() : 0;
+        const commandIsNewer = Boolean(command && Number.isFinite(commandAt) && commandAt > lastSyncedAt);
+        const syncStatus = commandIsNewer
+          ? (commandStatus === "failed" && failedForMs >= 120000 ? "failed_timeout" : commandStatus)
+          : (lastSyncedAt > 0 ? "synced" : (commandStatus || "not_queued"));
         const usage = sessionUsageByVoucher.get(v.id) || { used_seconds: 0, active_session_uptime_seconds: 0, first_used_at: null };
         return {
           ...v,
