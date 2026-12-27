@@ -136,6 +136,12 @@ assert.ok(worker.includes('"Vocha zilizouzwa"') && !worker.includes('"Vocha zili
 assert.ok(worker.includes("const isSold = Boolean(voucher.sold_at)") && worker.includes("if (hasUsage) stats.used_voucher_count += 1;"), "Router rollups must separate explicitly sold vouchers from vouchers with usage history");
 assert.ok(worker.includes('" · Zimetumika: "+(stats.used_voucher_count||0)+'), "Router cards must display usage separately from recorded sales");
 
+const checkinRouteStart = worker.indexOf('url.pathname === "/api/router/checkin"');
+const subscriptionGuardIndex = worker.indexOf('return fail("router_subscription_inactive", 402)', checkinRouteStart);
+const commandDeliveryIndex = worker.indexOf("let commands = [];", checkinRouteStart);
+assert.ok(worker.includes('if (!["trial", "active"].includes(router.subscription_status))') && subscriptionGuardIndex > checkinRouteStart && commandDeliveryIndex > subscriptionGuardIndex, "Expired or suspended routers must be blocked before command delivery");
+assert.ok(worker.includes('r.integration_status === "suspended"') && worker.includes('"IMESITISHWA"'), "Suspended router state must remain visible instead of being overwritten as online/offline");
+
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
 
 assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("router_username: username, last_router_sync_at: syncedAt"), "Successful voucher_upsert acknowledgements must persist router identity and sync timestamps");
