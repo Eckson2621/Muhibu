@@ -37,6 +37,10 @@ jobs:
         with:
           node-version: 22
 
+      - name: Validate Worker before deployment
+        if: steps.secrets.outputs.ready == 'true'
+        run: npm run check
+
       - name: Deploy Muhibu to Cloudflare Workers
         if: steps.secrets.outputs.ready == 'true'
         uses: cloudflare/wrangler-action@v3
@@ -44,3 +48,14 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+
+      - name: Verify live Worker and Supabase connection
+        if: steps.secrets.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          health="$(curl -fsS --retry 8 --retry-delay 5 --retry-all-errors https://muhibu.eckson.workers.dev/health)"
+          database="$(curl -fsS --retry 8 --retry-delay 5 --retry-all-errors https://muhibu.eckson.workers.dev/health/supabase)"
+          printf '%s\n' "$health" | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true'
+          printf '%s\n' "$database" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"connected"'
+          echo "Production Worker and Supabase connection are healthy."
