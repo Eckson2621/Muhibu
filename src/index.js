@@ -649,7 +649,34 @@ async function loadRouters(data=null){
   }
  }catch(e){$("routers").textContent="Imeshindikana kupakia routers."}
 }
-async function loadPortalRequests(){try{const d=await api("/api/portal/requests");const list=$("portalRequestsList");list.innerHTML="";if(!d.requests?.length){list.textContent="Hakuna maombi mapya ya malipo ya simu.";return}for(const request of d.requests){const card=document.createElement("article");card.className="card";const title=document.createElement("h3");title.textContent=request.package_name||"Kifurushi";const price=document.createElement("div");price.className="price";price.textContent="TSh "+Number(request.amount_tzs||0).toLocaleString("en-US");const phone=document.createElement("p");phone.className="muted";phone.textContent="Simu ya mteja: "+request.payment_phone;const meta=document.createElement("p");meta.className="muted";meta.textContent=[request.router_name,request.business_name,new Date(request.created_at).toLocaleString()].filter(Boolean).join(" · ");const actions=document.createElement("div");actions.className="actions";const tel=document.createElement("a");tel.className="action";tel.href="tel:"+request.payment_phone.replace(/[^+0-9]/g,"");tel.textContent="Piga simu";const digits=request.payment_phone.replace(/\D/g,"");const wa=document.createElement("a");wa.className="action";wa.href="https://wa.me/"+digits;wa.target="_blank";wa.rel="noopener";wa.textContent="WhatsApp";const done=document.createElement("button");done.type="button";done.className="secondary";done.textContent="Nimetuma vocha";done.onclick=async()=>{done.disabled=true;try{await api("/api/portal/requests/"+encodeURIComponent(request.id)+"/fulfill",{method:"POST",body:"{}"});await loadPortalRequests()}catch(error){notice("dashNotice",error.message||"Imeshindikana kufunga ombi.",true);done.disabled=false}};actions.append(tel,wa,done);card.append(title,price,phone,meta,actions);list.append(card)}}catch(e){$("portalRequestsList").textContent="Imeshindikana kupakia maombi ya vocha."}}
+let portalRequestsLoadSeq=0;
+async function loadPortalRequests(){
+ const seq=++portalRequestsLoadSeq;
+ try{
+  const d=await api("/api/portal/requests");
+  if(seq!==portalRequestsLoadSeq)return;
+  const list=$("portalRequestsList");
+  const fragment=document.createDocumentFragment();
+  if(!d.requests?.length){list.textContent="Hakuna maombi mapya ya vocha yanayosubiri kutumiwa.";return}
+  for(const request of d.requests){
+   const card=document.createElement("article");card.className="card";
+   const title=document.createElement("h3");title.textContent=request.package_name||"Kifurushi";
+   const price=document.createElement("div");price.className="price";price.textContent="TSh "+Number(request.amount_tzs||0).toLocaleString("en-US");
+   const phone=document.createElement("p");phone.className="muted";phone.textContent="Simu ya mteja: "+request.payment_phone;
+   const meta=document.createElement("p");meta.className="muted";meta.textContent=[request.router_name,request.business_name,new Date(request.created_at).toLocaleString()].filter(Boolean).join(" · ");
+   const label=document.createElement("label");label.textContent="Chagua vocha ambayo haijatumika:";
+   const select=document.createElement("select");select.style.width="100%";select.style.padding="12px";select.style.borderRadius="10px";
+   const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Chagua vocha";select.append(placeholder);
+   for(const voucher of request.available_vouchers||[]){const option=document.createElement("option");option.value=voucher.id;option.textContent=(voucher.voucher_code||voucher.code_hint||"Vocha")+" · TSh "+Number(voucher.amount_tzs||0).toLocaleString("en-US");select.append(option)}
+   const hint=document.createElement("p");hint.className="muted";hint.textContent=request.available_vouchers?.length?"Vocha hizi hazijatumika na zimethibitishwa kufika MikroTik.":"Hakuna vocha iliyosawazishwa na router kwa kifurushi hiki. Tengeneza vocha au subiri MikroTik isawazishe.";
+   const actions=document.createElement("div");actions.className="actions";
+   const send=document.createElement("button");send.type="button";send.textContent="Tuma vocha kwa mteja";send.disabled=!(request.available_vouchers||[]).length;
+   send.onclick=async()=>{if(!select.value){notice("dashNotice","Chagua vocha moja kabla ya kutuma.",true);return}if(!confirm("Tuma vocha uliyochagua moja kwa moja kwenye captive portal ya mteja? Vocha itafungwa kwenye ombi hili na haitapatikana kwa mteja mwingine."))return;send.disabled=true;send.textContent="INATUMA…";try{await api("/api/portal/requests/"+encodeURIComponent(request.id)+"/assign",{method:"POST",body:JSON.stringify({voucher_id:select.value})});notice("dashNotice","Vocha imetumwa kwenye captive portal ya mteja. Mteja ataona kitufe cha kuingia kwenye intaneti.");await loadPortalRequests()}catch(error){notice("dashNotice",error.message||"Imeshindikana kutuma vocha.",true);send.disabled=false;send.textContent="Tuma vocha kwa mteja"}};
+   actions.append(send);card.append(title,price,phone,meta,label,select,hint,actions);fragment.append(card);
+  }
+  if(seq===portalRequestsLoadSeq)list.replaceChildren(fragment);
+ }catch(e){if(seq===portalRequestsLoadSeq&&$("portalRequestsList").childElementCount===0)$("portalRequestsList").textContent="Imeshindikana kupakia maombi ya vocha. Taarifa za mwisho hazijaondolewa."}
+}
 $("portalRequestsRefresh").onclick=loadPortalRequests;
 async function loadAdminRouters(){try{const d=await api("/api/admin/routers");$("adminRouters").innerHTML="";if(!d.routers?.length){$("adminRouters").textContent="Hakuna router iliyosajiliwa.";return}for(const r of d.routers){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=r.router_name;const s=document.createElement("span");s.className="status";s.textContent=r.integration_status==="suspended"?"IMESITISHWA":r.integration_status==="not_configured"?"Haijaunganishwa":r.integration_status==="online"?"ONLINE":"OFFLINE";const p=document.createElement("p");p.className="muted";const b=Array.isArray(r.businesses)?r.businesses[0]:r.businesses;p.textContent=[b?.name,r.model,r.routeros_version].filter(Boolean).join(" • ");el.append(h,s,p);$("adminRouters").append(el)}}catch(e){$("adminRouters").textContent="Imeshindikana kupakia routers za mfumo."}}
 async function loadAdminBusinesses(){try{const d=await api("/api/admin/businesses");$("adminBusinesses").innerHTML="";if(!d.businesses?.length){$("adminBusinesses").textContent="Hakuna maombi ya biashara kwa sasa.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);if(b.status==="pending"){const actions=document.createElement("div");actions.className="actions";for(const [label,status] of [["Idhinisha","approved"],["Kataa","rejected"]]){const btn=document.createElement("button");btn.type="button";btn.textContent=label;if(status==="rejected")btn.className="secondary";btn.onclick=async()=>{btn.disabled=true;try{await api("/api/admin/businesses/"+encodeURIComponent(b.id),{method:"POST",body:JSON.stringify({status})});await loadAdminBusinesses();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true);btn.disabled=false}};actions.append(btn)}el.append(actions)}$("adminBusinesses").append(el)}}catch(e){$("adminBusinesses").textContent="Imeshindikana kupakia maombi ya usimamizi."}}
@@ -938,10 +965,11 @@ export default {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) ||
           !/^[0-9a-f]{64}$/.test(requestToken)) return fail("invalid_portal_request", 400);
       const requestHash = await sha256Hex(requestToken);
-      const saved = await supabaseRequest(env, "/rest/v1/captive_portal_requests?select=package_id,payment_phone,status,created_at,voucher_packages(name,price_tzs)&router_id=eq." + encodeURIComponent(routerId) + "&request_token_hash=eq." + requestHash + "&limit=1");
+      const saved = await supabaseRequest(env, "/rest/v1/captive_portal_requests?select=package_id,payment_phone,status,created_at,voucher_packages(name,price_tzs),vouchers!captive_portal_requests_assigned_voucher_id_fkey(voucher_code)&router_id=eq." + encodeURIComponent(routerId) + "&request_token_hash=eq." + requestHash + "&limit=1");
       if (!saved.ok) return fail("portal_request_lookup_failed", 502);
       const rows = await saved.json();
-      return json({ ok: true, request: rows[0] || null });
+      const restored = rows[0] || null;
+      return json({ ok: true, request: restored ? { ...restored, assigned_voucher: (Array.isArray(restored.vouchers) ? restored.vouchers[0] : restored.vouchers) || null } : null });
     }
 
     if (request.method === "GET" && url.pathname === "/api/me") {
@@ -978,19 +1006,57 @@ export default {
         if (!routers.length) return json({ ok: true, requests: [] });
         routerFilter = "&router_id=in.(" + routers.map(item => encodeURIComponent(item.id)).join(",") + ")";
       }
-      const response = await supabaseRequest(env, "/rest/v1/captive_portal_requests?select=id,router_id,payment_phone,status,created_at,voucher_packages(name,price_tzs),routers!inner(router_name,businesses!inner(name))&status=eq.pending" + routerFilter + "&order=created_at.desc&limit=100");
+      const response = await supabaseRequest(env, "/rest/v1/captive_portal_requests?select=id,router_id,package_id,payment_phone,status,created_at,voucher_packages(name,price_tzs),routers!inner(router_name,businesses!inner(name))&status=eq.pending" + routerFilter + "&order=created_at.desc&limit=100");
       if (!response.ok) return fail("portal_requests_unavailable", 502);
-      const requests = (await response.json()).map(item => {
+      const rows = await response.json();
+      const requests = await Promise.all(rows.map(async item => {
         const router = Array.isArray(item.routers) ? item.routers[0] : item.routers;
         const business = Array.isArray(router?.businesses) ? router.businesses[0] : router?.businesses;
         const pkg = Array.isArray(item.voucher_packages) ? item.voucher_packages[0] : item.voucher_packages;
+        const availableResponse = await supabaseRequest(env, "/rest/v1/vouchers?select=id,voucher_code,code_hint,amount_tzs,last_router_sync_at&router_id=eq." + encodeURIComponent(item.router_id) + "&package_id=eq." + encodeURIComponent(item.package_id) + "&status=eq.unused&sold_at=is.null&last_router_sync_at=not.is.null&order=created_at.asc&limit=100");
+        if (!availableResponse.ok) throw new Error("portal_available_vouchers_unavailable");
+        const availableVouchers = await availableResponse.json();
         return {
           id: item.id, payment_phone: item.payment_phone, status: item.status, created_at: item.created_at,
           package_name: pkg?.name || "Kifurushi", amount_tzs: pkg?.price_tzs || 0,
-          router_name: router?.router_name || "", business_name: business?.name || ""
+          router_name: router?.router_name || "", business_name: business?.name || "",
+          available_vouchers: availableVouchers
         };
-      });
+      }));
       return json({ ok: true, requests });
+    }
+
+    if (request.method === "POST" && url.pathname.startsWith("/api/portal/requests/") && url.pathname.endsWith("/assign")) {
+      const user = await authenticatedUser(request, env);
+      if (!user) return fail("authentication_required", 401);
+      const requestId = url.pathname.split("/")[4];
+      let body;
+      try { body = await readJson(request, 2048); } catch (error) { return fail(error.message, 400); }
+      const voucherId = typeof body.voucher_id === "string" ? body.voucher_id : "";
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (!uuid.test(requestId) || !uuid.test(voucherId)) return fail("invalid_portal_request_or_voucher");
+      const adminCheck = await supabaseRequest(env, "/rest/v1/rpc/eam_is_platform_admin", {
+        method: "POST", body: JSON.stringify({ check_user_id: user.id })
+      });
+      if (!adminCheck.ok) return fail("admin_check_unavailable", 502);
+      const isAdmin = (await adminCheck.json()) === true;
+      const lookup = await supabaseRequest(env, "/rest/v1/captive_portal_requests?select=id,router_id,package_id,status,routers!inner(businesses!inner(owner_user_id))&id=eq." + encodeURIComponent(requestId) + "&status=eq.pending");
+      if (!lookup.ok) return fail("portal_request_lookup_failed", 502);
+      const row = (await lookup.json())[0];
+      if (!row) return fail("pending_portal_request_not_found", 404);
+      const router = Array.isArray(row.routers) ? row.routers[0] : row.routers;
+      const business = Array.isArray(router?.businesses) ? router.businesses[0] : router?.businesses;
+      if (!isAdmin && business?.owner_user_id !== user.id) return fail("portal_request_forbidden", 403);
+      const assigned = await supabaseRequest(env, "/rest/v1/rpc/eam_assign_portal_voucher", {
+        method: "POST", body: JSON.stringify({ p_request_id: requestId, p_voucher_id: voucherId })
+      });
+      if (!assigned.ok) {
+        const detail = await assigned.text().catch(() => "");
+        if (assigned.status === 404 || detail.includes("voucher_not_available")) return fail("voucher_not_available_for_portal", 409);
+        return fail("portal_voucher_assignment_failed", 502);
+      }
+      const result = await assigned.json();
+      return json({ ok: true, assignment: result });
     }
 
     if (request.method === "POST" && url.pathname.startsWith("/api/portal/requests/") && url.pathname.endsWith("/fulfill")) {
