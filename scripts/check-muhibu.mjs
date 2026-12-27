@@ -119,7 +119,7 @@ console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, 
 
 assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("router_username: username, last_router_sync_at: syncedAt"), "Successful voucher_upsert acknowledgements must persist router identity and sync timestamps");
 assert.ok(worker.includes("voucher_sync_metadata_save_failed"), "Voucher sync metadata failures must not be silently reported as a complete sync");
-assert.ok(worker.includes('["HAIJATHIBISHWA","Hali ya sasa"]') && worker.includes("Active Hotspot sync ya mwisho") && worker.includes("Umri wa taarifa za Active Hotspot"), "Stale Active Hotspot data must be shown as unverified with its last sync time and age");
+assert.ok(worker.includes('["HAIJATHIBITISHWA","Hali ya sasa"]') && worker.includes("Active Hotspot sync ya mwisho") && worker.includes("Umri wa taarifa za Active Hotspot"), "Stale Active Hotspot data must be shown as unverified with its last sync time and age");
 
 assert.ok(worker.includes("errorJson") && worker.includes("voucher_sync_metadata_save_failed"), "Generated RouterOS command agent must report detailed failures and voucher metadata failures");
 
@@ -133,6 +133,6 @@ assert.ok(commandAgent.includes("eam-wifi-command-agent-v2") && commandAgent.inc
 assert.ok(commandAgent.includes('remove [find name="eam-wifi-agent"]') && commandAgent.includes('remove [find name="eam-wifi-command-agent"]'), "Router command agent installer must retire duplicate legacy pollers after installing v2");
 
 assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("Date.now() - 60000"), "Worker must persist router voucher confirmations and back off failed command retries");
-assert.ok(worker.includes("Hali ya wateja haijathibitishwa"), "Customer active-sync status must not be confused with voucher delivery status");
+assert.ok(worker.includes("HAIJATHIBITISHWA") && worker.includes("Active Hotspot sync ya mwisho"), "Customer active-sync status must not be confused with voucher delivery status");
 assert.ok(worker.includes('[online.length,"Wateja ONLINE"]') && worker.includes('[offline.length,"Wateja OFFLINE"]'), "Customer dashboard summary must show verified online and offline counts separately");
-assert.ok(worker.includes('["HAIJATHIBISHWA","Hali ya sasa"]') && worker.includes("activeSync.age_seconds%60"), "Stale active-session snapshots must show unverified state and sync age instead of a false online count");
+assert.ok(worker.includes('["HAIJATHIBITISHWA","Hali ya sasa"]') && worker.includes("activeSync.age_seconds%60"), "Stale active-session snapshots must show unverified state and sync age instead of a false online count");
