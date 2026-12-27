@@ -115,6 +115,11 @@ assert.ok(worker.includes('["history","Zenye historia ya kuunganishwa"]') && wor
 
 assert.ok(worker.includes("&status=eq.pending&order=created_at.asc&limit=50") && worker.includes("&status=eq.failed&or=(acknowledged_at.is.null,acknowledged_at.lt.") && worker.includes("Date.now() - 60000") && !worker.includes("attempts.lt.3"), "Failed voucher commands must retry without a hard cap and with a 60-second backoff");
 assert.ok(!worker.includes("failedUpsertLimitReached") && !worker.includes("voucher_upsert_failed_three_times") && !worker.includes("failed_voucher_id_invalid"), "Transient router command failures must never auto-revoke or remove a voucher");
+const clientStatusRenderer = worker.slice(worker.indexOf("function renderClientStatus"), worker.indexOf("function parseRouterDurationSeconds"));
+assert.ok(worker.includes("const hideClientNetworkIdentifiers = ({ address: _address, mac_address: _macAddress, ...safeSession }) => safeSession") && worker.includes(".map(hideClientNetworkIdentifiers)"), "Dashboard API must strip client IP and MAC before returning sessions/history");
+assert.ok(!clientStatusRenderer.includes("session?.address") && !clientStatusRenderer.includes("history.address") && !clientStatusRenderer.includes("session.address"), "Client dashboard must not display raw IP or MAC identifiers");
+assert.ok(worker.includes('const fields=["username","connected_at","disconnected_at","login_by","bytes_in","bytes_out"]'), "Client history CSV export must not include IP or MAC identifiers");
+
 console.log("MUHIBU checks passed: Worker syntax, portal payments and recovery, EAM voucher formats, dormant expiry, dashboard tabs, and MikroTik usage history.");
 
 assert.ok(worker.includes("saveVoucherSyncMetadata") && worker.includes("router_username: username, last_router_sync_at: syncedAt"), "Successful voucher_upsert acknowledgements must persist router identity and sync timestamps");
