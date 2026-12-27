@@ -232,8 +232,8 @@ $("togglePassword").onclick=()=>{const field=$("password"),button=$("togglePassw
 async function showDashboard(user){$("auth").classList.add("hidden");$("dashboard").classList.remove("hidden");$("userEmail").textContent=user.email||$("email").value;setupDashboardTabs();const packagesPromise=api("/api/packages").catch(e=>{console.warn("Packages unavailable",e);return null});const routersPromise=api("/api/routers").catch(e=>{console.warn("Routers unavailable",e);return null});const mePromise=api("/api/me").catch(e=>{console.warn("Admin status unavailable",e);return null});const [packages,routers]=await Promise.all([packagesPromise,routersPromise]);if(packages){loadPackages(packages);loadVoucherPackages(packages)}else{loadPackages();loadVoucherPackages()}if(routers){loadRouters(routers);loadVoucherControls(routers,packages||null)}else{loadRouters();loadVoucherControls(null,packages||null)}await Promise.all([loadBusinesses(),loadPortalRequests()]);const me=await mePromise;if(me?.is_platform_admin){$("adminPanel").classList.remove("hidden");await Promise.all([loadAdminBusinesses(),loadAdminRouters()]);setupDashboardTabs()}if(statusRefreshTimer)clearInterval(statusRefreshTimer);statusRefreshTimer=setInterval(()=>{if($("dashboard").classList.contains("hidden"))return;const active=document.querySelector("[data-dashboard-section]:not(.hidden)")?.id||"";if(active==="routersPanel")loadRouters();if(active==="portalRequestsPanel")loadPortalRequests();if((active==="clientStatusPanel"||active==="voucherManager")&&$("voucherFilter").value)loadVouchers();if(active==="adminPanel"&&!$("adminPanel").classList.contains("hidden"))loadAdminRouters()},30000)}
 async function loadVoucherPackages(data=null){const p=$("voucherPackage");const selected=p.value;p.innerHTML='<option value="">Inapakia vifurushi…</option>';try{const d=data||await api("/api/packages");if(!Array.isArray(d.packages))throw new Error("Jibu la vifurushi si sahihi.");p.innerHTML='<option value="">Chagua kifurushi</option>';for(const item of d.packages){const o=document.createElement("option");o.value=item.id;o.textContent=item.name+" — TSh "+Number(item.price_tzs).toLocaleString("en-US");p.append(o)}if(selected&&[...p.options].some(o=>o.value===selected))p.value=selected;voucherPackageCatalog=d.packages;if(!d.packages.length)p.innerHTML='<option value="">Hakuna kifurushi kinachopatikana</option>';return true}catch(e){p.innerHTML='<option value="">Imeshindikana kupakia vifurushi — gusa hapa kujaribu tena</option>';console.error("EAM-WIFI packages:",e);return false}}async function loadVoucherControls(routerData=null,packageData=null){await loadVoucherPackages(packageData);try{const r=routerData||await api("/api/routers");for(const id of ["voucherRouter","voucherFilter"]){const el=$(id);const old=el.value;el.innerHTML='<option value="">Chagua router</option>';for(const item of r.routers||[]){const o=document.createElement("option");o.value=item.id;o.textContent=item.router_name+" ("+item.integration_status+")";el.append(o)}if(old)el.value=old}if(r.routers?.length){$("voucherRouter").value=$("voucherRouter").value||r.routers[0].id;$("voucherFilter").value=$("voucherFilter").value||r.routers[0].id;await loadVouchers()}}catch(e){$("voucherList").textContent="Imeshindikana kupakia router/vocha: "+(e.message||"");console.error("EAM-WIFI router controls:",e)}}$("voucherPackage").addEventListener("focus",()=>{if($("voucherPackage").options.length<=1)loadVoucherPackages()});
 function voucherHasSessionHistory(v){return Boolean(v.has_usage_session||v.has_session_history||Number(v.used_seconds||0)>0||v.is_currently_active)}
-function voucherWasSold(v){const status=String(v.status||"").toLowerCase();return Boolean(v.sold_at||voucherHasSessionHistory(v)||v.activated_at||v.first_used_at||["active","exhausted"].includes(status))}
-function voucherSaleTimestamp(v){return v.sold_at||v.first_used_at||v.activated_at||v.source_snapshot_at||v.created_at||null}
+function voucherWasSold(v){return Boolean(v.sold_at)}
+function voucherSaleTimestamp(v){return v.sold_at||null}
 function voucherState(v){const s=String(v.status||"").toLowerCase(),sync=String(v.router_sync_status||"").toLowerCase();if(s==="revoked")return"revoked";if(sync==="failed_timeout")return"failed";if(sync==="pending")return"pending";if(sync==="failed")return"failed";if(sync==="not_queued")return"not_queued";if(s==="expired"||s==="exhausted")return"expired";if(["active","paused"].includes(s)||Number(v.used_seconds||0)>0)return"used";if(voucherWasSold(v))return"sold";return"unused"}
 function voucherStatusLabel(s){return({unused:"Haijauzwa",sold:"Imeuzwa",active:"Inatumika",exhausted:"Muda umeisha",expired:"Ime-expire",paused:"Imesitishwa",revoked:"Imewekwa kwenye foleni ya kufutwa",pending:"Inasubiri router",failed:"Imeshindwa kutumwa",not_queued:"Haijawekwa kwenye foleni"})[String(s||"").toLowerCase()]||String(s||"Haijulikani")}
 let activeVoucherFilter="";
@@ -476,7 +476,7 @@ function renderAnalyticsGraph(vouchers){
  const totalRevenue=buckets.reduce((s,b)=>s+b.value,0),totalVouchers=buckets.reduce((s,b)=>s+b.count,0);
  const average=days?totalRevenue/days:0;
  summary.innerHTML="";
- for(const [value,label] of [[ "TSh "+Math.round(totalRevenue).toLocaleString("en-US"),"Mapato ya kipindi"],[totalVouchers.toLocaleString("en-US"),"Vocha zilizouzwa / zilizotumika"],["TSh "+Math.round(average).toLocaleString("en-US"),"Wastani wa mapato kwa siku"]]){
+ for(const [value,label] of [[ "TSh "+Math.round(totalRevenue).toLocaleString("en-US"),"Mapato ya kipindi"],[totalVouchers.toLocaleString("en-US"),"Vocha zilizouzwa"],["TSh "+Math.round(average).toLocaleString("en-US"),"Wastani wa mapato kwa siku"]]){
   const box=document.createElement("div");box.className="voucher-stat";const strong=document.createElement("strong");strong.textContent=value;const span=document.createElement("span");span.textContent=label;box.append(strong,span);summary.append(box);
  }
  const width=720,height=270,left=64,right=20,top=20,bottom=42,plotW=width-left-right,plotH=height-top-bottom;
@@ -599,6 +599,7 @@ async function loadRouters(data=null){
    activity.textContent="Wateja online: "+(stats.active_sync_state==="fresh"?stats.active_clients||0:"Haijathibitishwa")+
     " · Vocha zilizotengenezwa: "+(stats.voucher_count||0)+
     " · Zimeuzwa: "+(stats.sold_voucher_count||0)+
+    " · Zimetumika: "+(stats.used_voucher_count||0)+
     " · Hazijauzwa: "+(stats.unsold_voucher_count||0)+
     " · Mapato ya mauzo: TSh "+Number(stats.sold_value_tzs||0).toLocaleString("en-US");
    const traffic=document.createElement("p");traffic.className="muted";
@@ -1299,7 +1300,7 @@ export default {
       const activeMetricRows = activeMetricsResponse.ok ? await activeMetricsResponse.json() : [];
       const commandMetricRows = commandMetricsResponse.ok ? await commandMetricsResponse.json() : [];
       const statsByRouter = new Map(routers.map(r => [r.id, {
-        voucher_count: 0, voucher_value_tzs: 0, sold_voucher_count: 0, unsold_voucher_count: 0, sold_value_tzs: 0, revoked_voucher_count: 0, active_clients: 0,
+        voucher_count: 0, voucher_value_tzs: 0, sold_voucher_count: 0, unsold_voucher_count: 0, sold_value_tzs: 0, used_voucher_count: 0, revoked_voucher_count: 0, active_clients: 0,
         download_bytes: 0, upload_bytes: 0, pending_commands: 0, failed_commands: 0,
         active_sync_state: "waiting"
       }]));
@@ -1311,8 +1312,10 @@ export default {
         stats.voucher_value_tzs += amount;
         const status = String(voucher.status || "").toLowerCase();
         const isRevoked = status === "revoked";
-        const isSold = Boolean(voucher.sold_at || voucher.activated_at || vouchersWithSessionHistory.has(voucher.id) ||
-          Number(voucher.used_seconds || 0) > 0 || ["active", "exhausted"].includes(status));
+        const isSold = Boolean(voucher.sold_at);
+        const hasUsage = vouchersWithSessionHistory.has(voucher.id) || Number(voucher.used_seconds || 0) > 0 ||
+          ["active", "paused", "exhausted"].includes(status);
+        if (hasUsage) stats.used_voucher_count += 1;
         if (isRevoked) {
           stats.revoked_voucher_count += 1;
         } else if (isSold) {
