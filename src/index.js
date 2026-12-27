@@ -590,7 +590,7 @@ async function loadRouters(data=null){
    const el=document.createElement("article");el.className="card";
    const h=document.createElement("h3");h.textContent=r.router_name;
    const status=document.createElement("span");status.className="status";
-   status.textContent=r.integration_status==="not_configured"?"Haijaunganishwa":r.integration_status==="online"?"ONLINE":"OFFLINE";
+   status.textContent=r.integration_status==="suspended"?"IMESITISHWA":r.integration_status==="not_configured"?"Haijaunganishwa":r.integration_status==="online"?"ONLINE":"OFFLINE";
    const location=document.createElement("p");location.className="muted";
    location.textContent=[r.business_name,r.business_location,r.model,r.routeros_version].filter(Boolean).join(" • ");
    const lastSeen=document.createElement("p");lastSeen.className="muted";
@@ -622,7 +622,7 @@ async function loadRouters(data=null){
 }
 async function loadPortalRequests(){try{const d=await api("/api/portal/requests");const list=$("portalRequestsList");list.innerHTML="";if(!d.requests?.length){list.textContent="Hakuna maombi mapya ya malipo ya simu.";return}for(const request of d.requests){const card=document.createElement("article");card.className="card";const title=document.createElement("h3");title.textContent=request.package_name||"Kifurushi";const price=document.createElement("div");price.className="price";price.textContent="TSh "+Number(request.amount_tzs||0).toLocaleString("en-US");const phone=document.createElement("p");phone.className="muted";phone.textContent="Simu ya mteja: "+request.payment_phone;const meta=document.createElement("p");meta.className="muted";meta.textContent=[request.router_name,request.business_name,new Date(request.created_at).toLocaleString()].filter(Boolean).join(" · ");const actions=document.createElement("div");actions.className="actions";const tel=document.createElement("a");tel.className="action";tel.href="tel:"+request.payment_phone.replace(/[^+0-9]/g,"");tel.textContent="Piga simu";const digits=request.payment_phone.replace(/\D/g,"");const wa=document.createElement("a");wa.className="action";wa.href="https://wa.me/"+digits;wa.target="_blank";wa.rel="noopener";wa.textContent="WhatsApp";const done=document.createElement("button");done.type="button";done.className="secondary";done.textContent="Nimetuma vocha";done.onclick=async()=>{done.disabled=true;try{await api("/api/portal/requests/"+encodeURIComponent(request.id)+"/fulfill",{method:"POST",body:"{}"});await loadPortalRequests()}catch(error){notice("dashNotice",error.message||"Imeshindikana kufunga ombi.",true);done.disabled=false}};actions.append(tel,wa,done);card.append(title,price,phone,meta,actions);list.append(card)}}catch(e){$("portalRequestsList").textContent="Imeshindikana kupakia maombi ya vocha."}}
 $("portalRequestsRefresh").onclick=loadPortalRequests;
-async function loadAdminRouters(){try{const d=await api("/api/admin/routers");$("adminRouters").innerHTML="";if(!d.routers?.length){$("adminRouters").textContent="Hakuna router iliyosajiliwa.";return}for(const r of d.routers){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=r.router_name;const s=document.createElement("span");s.className="status";s.textContent=r.integration_status==="not_configured"?"Haijaunganishwa":r.integration_status==="online"?"ONLINE":"OFFLINE";const p=document.createElement("p");p.className="muted";const b=Array.isArray(r.businesses)?r.businesses[0]:r.businesses;p.textContent=[b?.name,r.model,r.routeros_version].filter(Boolean).join(" • ");el.append(h,s,p);$("adminRouters").append(el)}}catch(e){$("adminRouters").textContent="Imeshindikana kupakia routers za mfumo."}}
+async function loadAdminRouters(){try{const d=await api("/api/admin/routers");$("adminRouters").innerHTML="";if(!d.routers?.length){$("adminRouters").textContent="Hakuna router iliyosajiliwa.";return}for(const r of d.routers){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=r.router_name;const s=document.createElement("span");s.className="status";s.textContent=r.integration_status==="suspended"?"IMESITISHWA":r.integration_status==="not_configured"?"Haijaunganishwa":r.integration_status==="online"?"ONLINE":"OFFLINE";const p=document.createElement("p");p.className="muted";const b=Array.isArray(r.businesses)?r.businesses[0]:r.businesses;p.textContent=[b?.name,r.model,r.routeros_version].filter(Boolean).join(" • ");el.append(h,s,p);$("adminRouters").append(el)}}catch(e){$("adminRouters").textContent="Imeshindikana kupakia routers za mfumo."}}
 async function loadAdminBusinesses(){try{const d=await api("/api/admin/businesses");$("adminBusinesses").innerHTML="";if(!d.businesses?.length){$("adminBusinesses").textContent="Hakuna maombi ya biashara kwa sasa.";return}for(const b of d.businesses){const el=document.createElement("article");el.className="card";const h=document.createElement("h3");h.textContent=b.name;const s=document.createElement("span");s.className="status";s.textContent=b.status==="pending"?"Inasubiri idhini":b.status;const p=document.createElement("p");p.className="muted";p.textContent=[b.phone,b.location].filter(Boolean).join(" • ");el.append(h,s,p);if(b.status==="pending"){const actions=document.createElement("div");actions.className="actions";for(const [label,status] of [["Idhinisha","approved"],["Kataa","rejected"]]){const btn=document.createElement("button");btn.type="button";btn.textContent=label;if(status==="rejected")btn.className="secondary";btn.onclick=async()=>{btn.disabled=true;try{await api("/api/admin/businesses/"+encodeURIComponent(b.id),{method:"POST",body:JSON.stringify({status})});await loadAdminBusinesses();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true);btn.disabled=false}};actions.append(btn)}el.append(actions)}$("adminBusinesses").append(el)}}catch(e){$("adminBusinesses").textContent="Imeshindikana kupakia maombi ya usimamizi."}}
 $("businessForm").onsubmit=async e=>{e.preventDefault();const btn=$("businessSubmit");btn.disabled=true;try{const d=await api("/api/businesses",{method:"POST",body:JSON.stringify({name:$("businessName").value.trim(),business_type:$("businessType").value,phone:$("businessPhone").value.trim(),location:$("businessLocation").value.trim()})});notice("dashNotice","Ombi la "+d.business.name+" limetumwa. Linasubiri idhini.");$("businessForm").reset();await loadBusinesses()}catch(err){notice("dashNotice",err.message,true)}finally{btn.disabled=false}};
 $("logout").onclick=()=>{accessToken="";refreshToken="";authRefreshPromise=null;$("dashboard").classList.add("hidden");$("auth").classList.remove("hidden");$("password").value="";clearNotice("authNotice");clearNotice("dashNotice")};
@@ -1026,7 +1026,7 @@ export default {
       const routerId = typeof body.router_id === "string" ? body.router_id : "";
       const token = typeof body.token === "string" ? body.token : "";
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routerId) || !/^[0-9a-f]{64}$/.test(token)) return fail("invalid_router_credentials", 401);
-      const lookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,first_seen_at,subscription_status&id=eq." + encodeURIComponent(routerId));
+      const lookup = await supabaseRequest(env, "/rest/v1/routers?select=id,business_id,router_token_hash,first_seen_at,subscription_status,integration_status&id=eq." + encodeURIComponent(routerId));
       if (!lookup.ok) return fail("router_lookup_failed", 502);
       const rows = await lookup.json();
       const router = rows[0];
@@ -1037,6 +1037,16 @@ export default {
       if (!businessCheck.ok) return fail("business_check_failed", 502);
       if (!(await businessCheck.json()).length) return fail("business_not_approved", 403);
       const now = new Date().toISOString();
+      if (!["trial", "active"].includes(router.subscription_status)) {
+        if (router.integration_status !== "suspended") {
+          const suspended = await supabaseRequest(env, "/rest/v1/routers?id=eq." + encodeURIComponent(routerId), {
+            method: "PATCH", headers: { prefer: "return=minimal" },
+            body: JSON.stringify({ integration_status: "suspended", last_seen_at: now, updated_at: now })
+          });
+          if (!suspended.ok) return fail("router_subscription_state_update_failed", 502);
+        }
+        return fail("router_subscription_inactive", 402);
+      }
       const patch = { integration_status: "online", last_seen_at: now, updated_at: now };
       if (!router.first_seen_at) patch.first_seen_at = now;
       if (typeof body.identity === "string" && body.identity.length <= 120) patch.identity = body.identity;
@@ -1279,7 +1289,7 @@ export default {
       const routerRows = await routerResponse.json();
       const routers = routerRows.map(r => ({
         ...r,
-        integration_status: r.integration_status === "not_configured" ? "not_configured" : (r.last_seen_at && Date.now() - new Date(r.last_seen_at).getTime() <= 150000 ? "online" : "offline"),
+        integration_status: r.integration_status === "suspended" ? "suspended" : (r.integration_status === "not_configured" ? "not_configured" : (r.last_seen_at && Date.now() - new Date(r.last_seen_at).getTime() <= 150000 ? "online" : "offline")),
         business_name: nameById[r.business_id] || "",
         business_location: locationById[r.business_id] || ""
       }));
