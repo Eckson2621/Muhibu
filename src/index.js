@@ -1292,6 +1292,7 @@ export default {
         "} on-error={ :log warning \"MUHIBU active session sync failed\" }"
       ];
       const agentLines = [
+        ":if ([/system script job print count-only as-value where script=[:jobname]] > 1) do={ :log warning \"MUHIBU agent: overlapping run skipped\"; :return }",
         ":local routerId \"" + routerId + "\"",
         ":local token \"" + token + "\"",
         ":local payload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\"}\")",
@@ -1320,7 +1321,9 @@ export default {
         "        :local existingByVoucher [/ip hotspot user find where comment=$voucherComment]",
         "        :if ([:len $existingByVoucher] = 0) do={ :set existingByVoucher [/ip hotspot user find where comment=$voucherId] }",
         "        :if ([:len $existingByVoucher] > 0) do={",
-        "          :log info (\"MUHIBU voucher already exists; preserving RouterOS counters: \" . $username)",
+        "          :local existingName [/ip hotspot user get [:pick $existingByVoucher 0] name]",
+        "          :if ($existingName != $username) do={ :error \"voucher_id_exists_with_different_username\" }",
+        "          :log info (\"MUHIBU voucher already exists and username verified; preserving RouterOS counters: \" . $username)",
         "        } else={",
         "          :local existingByName [/ip hotspot user find where name=$username]",
         "          :if ([:len $existingByName] > 0) do={",
@@ -1334,6 +1337,11 @@ export default {
         "              :if ($timeMode!=\"calendar\" || [:typeof $validitySeconds]!=\"num\" || $validitySeconds <= 0) do={ :error \"Invalid calendar voucher validity\" }",
         "            }",
         "            /ip hotspot user add name=$username password=$password profile=default disabled=no limit-uptime=$limitText comment=$voucherComment",
+        "            :local verifiedIds [/ip hotspot user find where comment=$voucherComment]",
+        "            :if ([:len $verifiedIds] != 1) do={ :error \"voucher_add_not_confirmed_on_router\" }",
+        "            :local verifiedName [/ip hotspot user get [:pick $verifiedIds 0] name]",
+        "            :if ($verifiedName != $username) do={ :error \"voucher_add_username_verification_failed\" }",
+        "            :log info (\"MUHIBU voucher verified on RouterOS: \" . $username)",
         "          }",
         "        }",
         "      } else={",
@@ -1359,7 +1367,14 @@ export default {
         "    :local errorJson \"null\"",
         "    :if (!$succeeded) do={ :set errorJson [:serialize value=$commandError to=json] }",
         "    :local ackPayload (\"{\\\"router_id\\\":\\\"\" . $routerId . \"\\\",\\\"token\\\":\\\"\" . $token . \"\\\",\\\"command_id\\\":\\\"\" . $commandId . \"\\\",\\\"ok\\\":\" . $ackOk . \",\\\"error\\\":\" . $errorJson . \"}\")",
-        "    :do { /tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/commands/ack\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$ackPayload check-certificate=yes keep-result=no } on-error={ :log warning \"MUHIBU command acknowledgement failed\" }",
+        "    :local ackError \"\"",
+        "    :local ackFailed [:onerror e in={",
+        "      :local ackResponse [/tool fetch url=\"https://muhibu.eckson.workers.dev/api/router/commands/ack\" http-method=post http-header-field=\"Content-Type: application/json\" http-data=$ackPayload check-certificate=yes output=user as-value]",
+        "      :if (($ackResponse->\"status\") != \"finished\") do={ :error \"ack_fetch_not_finished\" }",
+        "      :local ackData [:deserialize from=json value=($ackResponse->\"data\")]",
+        "      :if (($ackData->\"ok\") != true) do={ :error \"ack_api_rejected\" }",
+        "    } do={ :set ackError $e }]",
+        "    :if ($ackFailed) do={ :log warning (\"MUHIBU command acknowledgement failed: \" . $ackError) } else={ :log info (\"MUHIBU command acknowledgement confirmed: \" . $commandId) }",
         "  }",
         "} on-error={ :log warning \"MUHIBU agent poll failed\" }"
       ];
