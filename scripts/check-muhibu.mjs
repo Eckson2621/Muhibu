@@ -163,6 +163,10 @@ assert.ok(worker.includes("voucher_sync_metadata_save_failed"), "Voucher sync me
 assert.ok(worker.includes('["HAIJATHIBITISHWA","Hali ya sasa"]') && worker.includes("Active Hotspot sync ya mwisho") && worker.includes("Umri wa taarifa za Active Hotspot"), "Stale Active Hotspot data must be shown as unverified with its last sync time and age");
 
 assert.ok(worker.includes("errorJson") && worker.includes("voucher_sync_metadata_save_failed"), "Generated RouterOS command agent must report detailed failures and voucher metadata failures");
+assert.ok(worker.includes("voucher_add_not_confirmed_on_router") && worker.includes("voucher_add_username_verification_failed"), "Voucher upsert must verify the created RouterOS user before acknowledging success");
+assert.ok(worker.includes("existingName != $username"), "Existing voucher IDs must not be acknowledged when the RouterOS username differs");
+assert.ok(worker.includes("overlapping run skipped"), "Generated command agent must prevent overlapping RouterOS poll runs");
+assert.ok(worker.includes("ack_fetch_not_finished") && worker.includes("ack_api_rejected"), "Command acknowledgements must verify the HTTP response and API result before logging success");
 
 assert.ok(worker.includes("acknowledged_at: new Date().toISOString()"), "Failed command acknowledgements must record the last attempt time for retry backoff");
 assert.ok(worker.includes("router_command_retry_queue_unavailable"), "Retry queue query failures must be surfaced separately from new-command queue failures");
