@@ -357,7 +357,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
    const history=v.last_history_session||null;
     const routerRemaining=isOnline?parseRouterDurationSeconds(session?.session_time_left):null;const remaining=routerRemaining===null?Math.max(0,included-storedUsed):Math.min(included,routerRemaining);const used=routerRemaining===null?storedUsed:Math.max(0,included-remaining);details.textContent=(v.amount_tzs?"Kifurushi: TSh "+Number(v.amount_tzs).toLocaleString("en-US")+" · ":"")+(v.included_seconds?"Imetumika: "+formatDurationClock(used)+" · Imebaki: "+formatDurationClock(remaining):history?"Matumizi ya mwisho: "+new Date(history.connected_at).toLocaleString()+" – "+new Date(history.disconnected_at).toLocaleString():"Session: "+(session?.uptime||""));
    const sync=document.createElement("p");sync.className="muted";
-   sync.textContent=isOnline?"IP: "+(session?.address||"—")+" · MAC: "+(session?.mac_address||"—")+" · Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Download: "+formatBytes(session?.bytes_out||0)+" · Upload: "+formatBytes(session?.bytes_in||0)+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):badgeLabel==="EXPIRED"?"Hali: EXPIRED · Uhalali wa vocha umeisha · Historia ya mwisho: "+(history?.disconnected_at?new Date(history.disconnected_at).toLocaleString():"Haipo"):badgeLabel==="COMPLETED"?"Hali: IMEKAMILIKA · Kiasi chote cha muda/matumizi kimetumika · Historia ya mwisho: "+(history?.disconnected_at?new Date(history.disconnected_at).toLocaleString():"Haipo"):history?"Hali: OFFLINE · IP ya mwisho: "+(history.address||"—")+" · MAC: "+(history.mac_address||"—")+" · Login: "+(history.login_by||"—")+" · Alitoka: "+new Date(history.disconnected_at).toLocaleString():"Hali: haipo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
+   sync.textContent=isOnline?"Login: "+(session?.login_by||"—")+" · Muda online: "+(session?.uptime||"—")+" · Muda uliobaki: "+(session?.session_time_left||"—")+" · Download: "+formatBytes(session?.bytes_out||0)+" · Upload: "+formatBytes(session?.bytes_in||0)+" · Router sync: "+(session?.last_seen_at?new Date(session.last_seen_at).toLocaleString():"—"):badgeLabel==="EXPIRED"?"Hali: EXPIRED · Uhalali wa vocha umeisha · Historia ya mwisho: "+(history?.disconnected_at?new Date(history.disconnected_at).toLocaleString():"Haipo"):badgeLabel==="COMPLETED"?"Hali: IMEKAMILIKA · Kiasi chote cha muda/matumizi kimetumika · Historia ya mwisho: "+(history?.disconnected_at?new Date(history.disconnected_at).toLocaleString():"Haipo"):history?"Hali: OFFLINE · Login: "+(history.login_by||"—")+" · Alitoka: "+new Date(history.disconnected_at).toLocaleString():"Hali: haipo kwenye Active Hotspot · Usawazishaji wa vocha: "+(v.last_router_sync_at?new Date(v.last_router_sync_at).toLocaleString():"Haijulikani");
    const bar=document.createElement("div");bar.style.cssText="height:7px;background:#29495a;border-radius:20px;overflow:hidden;margin-top:10px";
    const fill=document.createElement("div");fill.style.cssText="height:7px;background:"+(isOnline?"#16b8a8":"#d5a84a")+";width:"+(included?Math.min(100,used/included*100):0)+"%";bar.append(fill);
    card.append(head,details,sync,bar);
@@ -395,7 +395,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
   if(q&&!key.includes(q))continue;
   if(!groupedHistory.has(key))groupedHistory.set(key,{username,sessions:[]});
   const bucket=groupedHistory.get(key);
-  const fingerprint=[session.connected_at||"",session.disconnected_at||"",session.address||"",session.mac_address||"",session.login_by||""].join("|");
+  const fingerprint=String(session.id||[session.connected_at||"",session.disconnected_at||"",session.login_by||""].join("|"));
   if(!bucket.sessions.some(item=>item.fingerprint===fingerprint))bucket.sessions.push({session,fingerprint});
  }
  const historyGroups=[...groupedHistory.values()].sort((a,b)=>new Date(b.sessions[0]?.session.connected_at||0)-new Date(a.sessions[0]?.session.connected_at||0));
@@ -416,7 +416,7 @@ function renderClientStatus(vouchers,activeSessions=[],clientHistory=[],activeSy
     const session=item.session,entry=document.createElement("div");entry.className="card";
     const state=document.createElement("span");state.className="status";state.textContent="IMEKAMILIKA";
     const times=document.createElement("p");times.className="muted";times.textContent="Kuingia: "+(session.connected_at?new Date(session.connected_at).toLocaleString():"—")+" · Kutoka: "+(session.disconnected_at?new Date(session.disconnected_at).toLocaleString():"—");
-    const details=document.createElement("p");details.className="muted";details.textContent="IP: "+(session.address||"—")+" · MAC: "+(session.mac_address||"—")+" · Njia ya kuingia: "+(session.login_by||"—")+" · Download: "+formatBytes(session.bytes_out||0)+" · Upload: "+formatBytes(session.bytes_in||0);
+    const details=document.createElement("p");details.className="muted";details.textContent="Njia ya kuingia: "+(session.login_by||"—")+" · Download: "+formatBytes(session.bytes_out||0)+" · Upload: "+formatBytes(session.bytes_in||0);
     entry.append(state,times,details);sessionList.append(entry);
    }
    card.append(head,sessionList);historyWrap.append(card);
@@ -537,7 +537,7 @@ $("clientRefreshButton").addEventListener("click",loadVouchers);
 $("voucherFilter").onchange=()=>{historyPageOffset=0;historyPageRows=[];loadVouchers()};
 $("historyFilterButton").addEventListener("click",()=>{const from=$("historyFrom").value,to=$("historyTo").value;if(from&&to&&from>to){notice("voucherNotice","Tarehe ya kuanzia haiwezi kuwa baada ya tarehe ya mwisho.",true);return}historyPageOffset=0;historyPageRows=[];loadVouchers()});
 $("historyNextButton").addEventListener("click",()=>{if(!historyHasMore)return;historyPageOffset=historyPageRows.length;loadVouchers(true)});
-$("historyExportButton").addEventListener("click",()=>{const fields=["username","connected_at","disconnected_at","address","mac_address","login_by","bytes_in","bytes_out"];const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';const rows=[fields.join(","),...latestClientHistory.map(row=>fields.map(key=>quote(row[key])).join(","))];const blob=new Blob(["\uFEFF"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});const href=URL.createObjectURL(blob);const a=document.createElement("a");a.href=href;a.download="MUHIBU-historia-ya-matumizi.csv";a.click();URL.revokeObjectURL(href)});
+$("historyExportButton").addEventListener("click",()=>{const fields=["username","connected_at","disconnected_at","login_by","bytes_in","bytes_out"];const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';const rows=[fields.join(","),...latestClientHistory.map(row=>fields.map(key=>quote(row[key])).join(","))];const blob=new Blob(["\uFEFF"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});const href=URL.createObjectURL(blob);const a=document.createElement("a");a.href=href;a.download="MUHIBU-historia-ya-matumizi.csv";a.click();URL.revokeObjectURL(href)});
 $("voucherForm").onsubmit=async e=>{e.preventDefault();const btn=$("voucherGenerate");btn.disabled=true;$("newVoucherCodes").classList.add("hidden");try{const d=await api("/api/vouchers",{method:"POST",body:JSON.stringify({router_id:$("voucherRouter").value,package_id:$("voucherPackage").value,quantity:Number($("voucherQuantity").value)})});$("voucherCodes").value=d.vouchers.map(v=>v.code).join("\n");$("newVoucherCodes").classList.remove("hidden");notice("voucherNotice",d.vouchers.length+" vocha zimetengenezwa. "+(d.router_sync_status==="queued"?"Zinasubiri MikroTik izipokee; usimkabidhi mteja kabla hazijaonekana kwenye Hotspot Users.":"Zimehifadhiwa lakini hazijathibitishwa kufika MikroTik. Usimkabidhi mteja bado.")+" Unaweza kuzipata tena kwenye Orodha ya vocha kwa kifurushi husika na kunakili kila moja kivyake.");$("voucherFilter").value=$("voucherRouter").value;await loadVouchers()}catch(err){notice("voucherNotice",err.message,true)}finally{btn.disabled=false}};
 $("copyVouchers").onclick=async()=>{try{await navigator.clipboard.writeText($("voucherCodes").value);notice("voucherNotice","Orodha ya vocha imenakiliwa.")}catch(e){notice("voucherNotice","Nakili maandishi yaliyo kwenye kisanduku kwa mkono.",true)}};
 $("downloadVouchers").onclick=()=>{const blob=new Blob([$("voucherCodes").value+"\n"],{type:"text/plain;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="EAM-WIFI-vocha.txt";a.click();URL.revokeObjectURL(a.href)};
@@ -2004,14 +2004,15 @@ export default {
       const storedActiveSessions = await activeResponse.json();
       const historyPage = await historyResponse.json();
       const historyHasMore = historyPage.length > historyLimit;
-      const clientHistory = historyPage.slice(0, historyLimit);
+      const hideClientNetworkIdentifiers = ({ address: _address, mac_address: _macAddress, ...safeSession }) => safeSession;
+      const clientHistory = historyPage.slice(0, historyLimit).map(hideClientNetworkIdentifiers);
       const activeSyncAt = ownedRouter.active_sync_at || null;
       const activeSyncAgeMs = activeSyncAt ? Date.now() - new Date(activeSyncAt).getTime() : null;
       const activeSyncFresh = Number.isFinite(activeSyncAgeMs) && activeSyncAgeMs >= -30000 && activeSyncAgeMs <= 90000;
       const activeSessions = activeSyncFresh ? storedActiveSessions.filter(s => {
         const age = Date.now() - new Date(s.last_seen_at).getTime();
         return Number.isFinite(age) && age >= -30000 && age <= 90000;
-      }) : [];
+      }).map(hideClientNetworkIdentifiers) : [];
       const activeSync = {
         state: activeSyncFresh ? "fresh" : (activeSyncAt ? "stale" : "waiting"),
         last_synced_at: activeSyncAt,
