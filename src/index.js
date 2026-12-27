@@ -599,6 +599,7 @@ async function loadRouters(data=null){
    activity.textContent="Wateja online: "+(stats.active_sync_state==="fresh"?stats.active_clients||0:"Haijathibitishwa")+
     " · Vocha zilizotengenezwa: "+(stats.voucher_count||0)+
     " · Zimeuzwa: "+(stats.sold_voucher_count||0)+
+    " · Zimetumika: "+(stats.used_voucher_count||0)+
     " · Hazijauzwa: "+(stats.unsold_voucher_count||0)+
     " · Mapato ya mauzo: TSh "+Number(stats.sold_value_tzs||0).toLocaleString("en-US");
    const traffic=document.createElement("p");traffic.className="muted";
@@ -1299,7 +1300,7 @@ export default {
       const activeMetricRows = activeMetricsResponse.ok ? await activeMetricsResponse.json() : [];
       const commandMetricRows = commandMetricsResponse.ok ? await commandMetricsResponse.json() : [];
       const statsByRouter = new Map(routers.map(r => [r.id, {
-        voucher_count: 0, voucher_value_tzs: 0, sold_voucher_count: 0, unsold_voucher_count: 0, sold_value_tzs: 0, revoked_voucher_count: 0, active_clients: 0,
+        voucher_count: 0, voucher_value_tzs: 0, sold_voucher_count: 0, unsold_voucher_count: 0, sold_value_tzs: 0, used_voucher_count: 0, revoked_voucher_count: 0, active_clients: 0,
         download_bytes: 0, upload_bytes: 0, pending_commands: 0, failed_commands: 0,
         active_sync_state: "waiting"
       }]));
@@ -1311,8 +1312,10 @@ export default {
         stats.voucher_value_tzs += amount;
         const status = String(voucher.status || "").toLowerCase();
         const isRevoked = status === "revoked";
-        const isSold = Boolean(voucher.sold_at || voucher.activated_at || vouchersWithSessionHistory.has(voucher.id) ||
-          Number(voucher.used_seconds || 0) > 0 || ["active", "exhausted"].includes(status));
+        const isSold = Boolean(voucher.sold_at);
+        const hasUsage = vouchersWithSessionHistory.has(voucher.id) || Number(voucher.used_seconds || 0) > 0 ||
+          ["active", "paused", "exhausted"].includes(status);
+        if (hasUsage) stats.used_voucher_count += 1;
         if (isRevoked) {
           stats.revoked_voucher_count += 1;
         } else if (isSold) {
