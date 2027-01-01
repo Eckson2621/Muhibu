@@ -672,7 +672,9 @@ async function loadPortalRequests(){
    const actions=document.createElement("div");actions.className="actions";
    const send=document.createElement("button");send.type="button";send.textContent="Tuma vocha kwa mteja";send.disabled=!(request.available_vouchers||[]).length;
    send.onclick=async()=>{if(!select.value){notice("dashNotice","Chagua vocha moja kabla ya kutuma.",true);return}if(!confirm("Tuma vocha uliyochagua moja kwa moja kwenye captive portal ya mteja? Vocha itafungwa kwenye ombi hili na haitapatikana kwa mteja mwingine."))return;send.disabled=true;send.textContent="INATUMA…";try{await api("/api/portal/requests/"+encodeURIComponent(request.id)+"/assign",{method:"POST",body:JSON.stringify({voucher_id:select.value})});notice("dashNotice","Vocha imetumwa kwenye captive portal ya mteja. Mteja ataona kitufe cha kuingia kwenye intaneti.");await loadPortalRequests()}catch(error){notice("dashNotice",error.message||"Imeshindikana kutuma vocha.",true);send.disabled=false;send.textContent="Tuma vocha kwa mteja"}};
-   actions.append(send);card.append(title,price,phone,meta,label,select,hint,actions);fragment.append(card);
+   const reject=document.createElement("button");reject.type="button";reject.className="secondary";reject.textContent="Kataa kutuma";
+   reject.onclick=async()=>{if(!confirm("Unakataa ombi hili la vocha? Mteja ataonyeshwa kuwa ombi limekataliwa."))return;reject.disabled=true;reject.textContent="INAKATAA…";try{await api("/api/portal/requests/"+encodeURIComponent(request.id)+"/reject",{method:"POST"});notice("dashNotice","Ombi la vocha limekataliwa. Mteja ataona taarifa ya kukataliwa kwenye ukurasa wa malipo.");await loadPortalRequests()}catch(error){notice("dashNotice",error.message||"Imeshindikana kukataa ombi.",true);reject.disabled=false;reject.textContent="Kataa kutuma"}};
+   actions.append(send,reject);card.append(title,price,phone,meta,label,select,hint,actions);fragment.append(card);
   }
   if(seq===portalRequestsLoadSeq)list.replaceChildren(fragment);
  }catch(e){if(seq===portalRequestsLoadSeq&&$("portalRequestsList").childElementCount===0)$("portalRequestsList").textContent="Imeshindikana kupakia maombi ya vocha. Taarifa za mwisho hazijaondolewa."}
@@ -1084,6 +1086,33 @@ export default {
       const rows = await updated.json();
       if (!rows.length) return fail("pending_portal_request_not_found", 404);
       return json({ ok: true, status: "fulfilled" });
+    }
+
+    if (request.method === "POST" && url.pathname.startsWith("/api/portal/requests/") && url.pathname.endsWith("/reject")) {
+      const user = await authenticatedUser(request, env);
+      if (!user) return fail("authentication_required", 401);
+      const requestId = url.pathname.split("/")[4];
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) return fail("invalid_portal_request_id");
+      const adminCheck = await supabaseRequest(env, "/rest/v1/rpc/eam_is_platform_admin", {
+        method: "POST", body: JSON.stringify({ check_user_id: user.id })
+      });
+      if (!adminCheck.ok) return fail("admin_check_unavailable", 502);
+      const isAdmin = (await adminCheck.json()) === true;
+      const lookup = await supabaseRequest(env, "/rest/v1/captive_portal_requests?select=id,router_id,routers!inner(businesses!inner(owner_user_id))&id=eq." + encodeURIComponent(requestId) + "&status=eq.pending");
+      if (!lookup.ok) return fail("portal_request_lookup_failed", 502);
+      const row = (await lookup.json())[0];
+      if (!row) return fail("pending_portal_request_not_found", 404);
+      const router = Array.isArray(row.routers) ? row.routers[0] : row.routers;
+      const business = Array.isArray(router?.businesses) ? router.businesses[0] : router?.businesses;
+      if (!isAdmin && business?.owner_user_id !== user.id) return fail("portal_request_forbidden", 403);
+      const updated = await supabaseRequest(env, "/rest/v1/captive_portal_requests?id=eq." + encodeURIComponent(requestId) + "&status=eq.pending", {
+        method: "PATCH", headers: { prefer: "return=representation" },
+        body: JSON.stringify({ status: "cancelled", updated_at: new Date().toISOString() })
+      });
+      if (!updated.ok) return fail("portal_request_rejection_failed", 502);
+      const rows = await updated.json();
+      if (!rows.length) return fail("pending_portal_request_not_found", 404);
+      return json({ ok: true, status: "cancelled" });
     }
 
     if (request.method === "GET" && url.pathname === "/api/admin/businesses") {
